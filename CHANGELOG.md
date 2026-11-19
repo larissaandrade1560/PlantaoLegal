@@ -1,4 +1,26 @@
 # Changelog
+## [0.6.0] - Aplicativo Flutter
+
+### Adicionado
+
+- Aplicativo Flutter em `app/` com telas de resumo, plantão, histórico mensal e exportação PDF.
+- Autenticação Firebase e estrutura Firestore, condicionadas à configuração do projeto da equipe.
+- Cache local demonstrativo e controle da rede Firestore por conectividade Wi-Fi.
+- Modelagem Mermaid de casos de uso, domínio e mapeamento Firestore.
+- Documentação de escopo, EAP, sprints e registro de uso de IA.
+- Prévia web no Chrome para avaliação visual sem emulador Android.
+
+### Corrigido
+
+- Erros de análise Dart na implementação inicial e teste de template desatualizado.
+- Inicialização de locale português usada na formatação de datas.
+
+### Verificação
+
+- `flutter analyze` sem problemas.
+- `flutter test` aprovado.
+- A integração remota Firebase ainda requer credenciais e validação pelo grupo.
+
 ## [0.5.0] - Atividade 04: prototipação
 
 ### Adicionado

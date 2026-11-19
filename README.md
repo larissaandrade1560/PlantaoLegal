@@ -28,6 +28,26 @@ O aplicativo deve permitir:
 - gerar relatórios locais em PDF;
 - manter funcionamento offline com privacidade.
 
+## Aplicativo Flutter
+
+O código do aplicativo está em [`app/`](./app/). Para abrir uma prévia no Chrome:
+
+```powershell
+cd app
+flutter pub get
+flutter run -d chrome
+```
+
+Para executar no Android, inicie um emulador ou conecte um dispositivo com depuração USB e rode `flutter run` dentro de `app/`.
+
+O Firebase ainda precisa ser configurado pelo grupo. Sem as credenciais, o app abre em modo demonstrativo local; autenticação real e sincronização Firestore não estarão disponíveis.
+
+## Artefatos e planejamento
+
+- [Modelagem, casos de uso, classes e mapeamento Firestore](./docs/modelagem-do-app.md)
+- [Escopo, EAP e planejamento de sprints](./docs/escopo-e-planejamento.md)
+- [Registro de uso de IA e bibliotecas](./docs/uso-de-ia.md)
+
 ## Principais funcionalidades
 
 O protótipo contempla as seguintes funcionalidades:
@@ -52,17 +72,13 @@ O projeto foi desenvolvido em duas etapas de prototipação:
 
 A baixa fidelidade foi utilizada para explorar a estrutura das telas, organização das informações e fluxo de navegação antes da definição visual final.
 
-Arquivo:
-
-`docs/prototipoBaixaFidelidade.pdf`
+Arquivo: [`docs/Prototipo-de-baixa-fidelidade.jpeg`](./docs/Prototipo-de-baixa-fidelidade.jpeg)
 
 ### Alta fidelidade
 
 A alta fidelidade representa a proposta final da interface, incluindo identidade visual, cores, tipografia, componentes, informações, navegação e interações.
 
-Arquivo:
-
-`docs/prototipoAltaFidelidade.pdf`
+Arquivo: [`docs/Prototipo-de-alta-fidelidade.pdf`](./docs/Prototipo-de-alta-fidelidade.pdf)
 
 ---
 
@@ -84,6 +100,7 @@ Tela Inicial
      │
      └── Relatórios
             └── Gerar relatório
+```
 
 ## Participação individual
 
@@ -100,13 +117,15 @@ PlantaoLegal/
 │
 ├── README.md
 ├── CHANGELOG.md
+├── app/
+│   ├── lib/
+│   ├── test/
+│   └── pubspec.yaml
 │
 └── docs/
-    ├── Apresentação-final.pdf
-    ├── Prototipo-de-alta-fidelidade.pdf
-    ├── Prototipo-de-baixa-fidelidade.jpeg
-    ├── apresentacao.pdf
-    ├── apresentacaoRequisitos.pdf
+    ├── escopo-e-planejamento.md
+    ├── modelagem-do-app.md
+    ├── uso-de-ia.md
     ├── benchmark.md
     ├── estudo-de-caso.md
     ├── personas.md
@@ -116,8 +135,6 @@ PlantaoLegal/
 
 ## figma link
 https://www.figma.com/design/eWMV2kegSIzYKbp38WpLS6/Prot%25C3%25B3tipo-2?node-id=0-1&p=f&t=EgHy22j4THG4Vvu1-0
-
-```
 
 ## Observação
 
