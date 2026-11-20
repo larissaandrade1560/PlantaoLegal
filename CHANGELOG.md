@@ -1,4 +1,14 @@
 # Changelog
+## [0.6.1] - Validação de acesso e cadastro
+
+### Adicionado
+
+- Validação de e-mail e senha antes de permitir o login.
+- Tela separada de criação de conta com nome, e-mail, senha e confirmação.
+- Cadastro via Firebase Authentication e perfil do usuário no Firestore quando configurados.
+- Mensagem explícita quando o cadastro é tentado sem Firebase configurado.
+- Testes para bloquear login vazio e validar a navegação para cadastro.
+
 ## [0.6.0] - Aplicativo Flutter
 
 ### Adicionado

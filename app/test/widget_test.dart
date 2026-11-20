@@ -19,4 +19,31 @@ void main() {
     expect(find.text('E-mail'), findsOneWidget);
     expect(find.text('ENTRAR'), findsOneWidget);
   });
+
+  testWidgets('rejects login when email and password are empty', (tester) async {
+    await tester.pumpWidget(
+      const PlantaoLegalApp(auth: null, firestore: null),
+    );
+
+    await tester.tap(find.text('ENTRAR'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Informe seu e-mail.'), findsOneWidget);
+    expect(find.text('Informe sua senha.'), findsOneWidget);
+    expect(find.byType(MainPage), findsNothing);
+  });
+
+  testWidgets('opens the separate account registration screen', (tester) async {
+    await tester.pumpWidget(
+      const PlantaoLegalApp(auth: null, firestore: null),
+    );
+
+    await tester.tap(find.text('Criar conta'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Crie sua conta'), findsOneWidget);
+    expect(find.text('Nome'), findsOneWidget);
+    expect(find.text('Confirmar senha'), findsOneWidget);
+    expect(find.text('CRIAR CONTA'), findsOneWidget);
+  });
 }

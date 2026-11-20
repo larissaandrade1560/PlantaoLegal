@@ -66,12 +66,14 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _loading = false;
   String? _error;
 
   Future<void> _login() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -79,13 +81,7 @@ class _LoginPageState extends State<LoginPage> {
     try {
       if (widget.auth == null) {
         if (!mounted) return;
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) =>
-                MainPage(auth: widget.auth, firestore: widget.firestore),
-          ),
-        );
+        _openMainPage();
         return;
       }
       await widget.auth!.signInWithEmailAndPassword(
@@ -93,13 +89,7 @@ class _LoginPageState extends State<LoginPage> {
         password: _password.text,
       );
       if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) =>
-              MainPage(auth: widget.auth, firestore: widget.firestore),
-        ),
-      );
+      _openMainPage();
     } on FirebaseAuthException catch (e) {
       setState(() => _error = e.message ?? 'Não foi possível entrar.');
     } finally {
@@ -107,27 +97,24 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Future<void> _register() async {
-    if (widget.auth == null) return _login();
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final credential = await widget.auth!.createUserWithEmailAndPassword(
-        email: _email.text.trim(),
-        password: _password.text,
-      );
-      await widget.firestore?.collection('usuarios').doc(credential.user!.uid).set({
-        'email': credential.user!.email,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      await _login();
-    } on FirebaseAuthException catch (e) {
-      setState(() => _error = e.message ?? 'Não foi possível cadastrar.');
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+  void _openMainPage() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            MainPage(auth: widget.auth, firestore: widget.firestore),
+      ),
+    );
+  }
+
+  void _openRegistrationPage() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            RegistrationPage(auth: widget.auth, firestore: widget.firestore),
+      ),
+    );
   }
 
   @override
@@ -162,29 +149,57 @@ class _LoginPageState extends State<LoginPage> {
                   const Text('Controle sua jornada com segurança',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Color(0xFF9FB0CC))),
-                  const SizedBox(height: 32),
-                  _field(_email, 'E-mail', Icons.email_outlined),
-                  const SizedBox(height: 12),
-                  _field(_password, 'Senha', Icons.lock_outline,
-                      obscure: true),
-                  if (_error != null) ...[
+                  if (widget.auth == null) ...[
                     const SizedBox(height: 12),
-                    Text(_error!,
-                        style: const TextStyle(color: Color(0xFFFF8A91))),
+                    const Text(
+                      'Modo demonstrativo: informe e-mail e senha para continuar. O Firebase ainda não está configurado.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFF9FB0CC), fontSize: 12),
+                    ),
                   ],
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: _loading ? null : _login,
-                    child: _loading
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('ENTRAR'),
-                  ),
-                  TextButton(
-                    onPressed: _loading ? null : _register,
-                    child: const Text('Criar conta'),
+                  const SizedBox(height: 32),
+                  Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _field(
+                          controller: _email,
+                          label: 'E-mail',
+                          icon: Icons.email_outlined,
+                          validator: _validateEmail,
+                        ),
+                        const SizedBox(height: 12),
+                        _field(
+                          controller: _password,
+                          label: 'Senha',
+                          icon: Icons.lock_outline,
+                          obscure: true,
+                          validator: (value) => (value == null || value.isEmpty)
+                              ? 'Informe sua senha.'
+                              : null,
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 12),
+                          Text(_error!,
+                              style: const TextStyle(color: Color(0xFFFF8A91))),
+                        ],
+                        const SizedBox(height: 20),
+                        FilledButton(
+                          onPressed: _loading ? null : _login,
+                          child: _loading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Text('ENTRAR'),
+                        ),
+                        TextButton(
+                          onPressed: _loading ? null : _openRegistrationPage,
+                          child: const Text('Criar conta'),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -195,13 +210,18 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _field(TextEditingController controller, String label, IconData icon,
-      {bool obscure = false}) {
-    return TextField(
+  Widget _field({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    required FormFieldValidator<String> validator,
+    bool obscure = false,
+  }) {
+    return TextFormField(
       controller: controller,
       obscureText: obscure,
-      keyboardType:
-          obscure ? TextInputType.text : TextInputType.emailAddress,
+      keyboardType: obscure ? TextInputType.text : TextInputType.emailAddress,
+      validator: validator,
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon),
@@ -214,6 +234,210 @@ class _LoginPageState extends State<LoginPage> {
       ),
     );
   }
+}
+
+class RegistrationPage extends StatefulWidget {
+  const RegistrationPage({
+    super.key,
+    required this.auth,
+    required this.firestore,
+  });
+
+  final FirebaseAuth? auth;
+  final FirebaseFirestore? firestore;
+
+  @override
+  State<RegistrationPage> createState() => _RegistrationPageState();
+}
+
+class _RegistrationPageState extends State<RegistrationPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
+  bool _loading = false;
+  String? _error;
+
+  Future<void> _createAccount() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (widget.auth == null) {
+      setState(() {
+        _error =
+            'Cadastro indisponível no modo demonstrativo. Configure o Firebase para criar uma conta.';
+      });
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final credential = await widget.auth!.createUserWithEmailAndPassword(
+        email: _email.text.trim(),
+        password: _password.text,
+      );
+      await credential.user?.updateDisplayName(_name.text.trim());
+      await widget.firestore
+          ?.collection('usuarios')
+          .doc(credential.user!.uid)
+          .set({
+        'nome': _name.text.trim(),
+        'email': credential.user!.email,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              MainPage(auth: widget.auth, firestore: widget.firestore),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      setState(() => _error = e.message ?? 'Não foi possível criar a conta.');
+    } on FirebaseException catch (e) {
+      setState(() => _error =
+          'A conta foi criada, mas o perfil não foi salvo: ${e.message ?? e.code}');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    _confirmPassword.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Criar conta')),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Icon(Icons.person_add_alt_1,
+                        size: 48, color: Color(0xFF74A8F7)),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Crie sua conta',
+                      textAlign: TextAlign.center,
+                      style:
+                          TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 24),
+                    _field(
+                      controller: _name,
+                      label: 'Nome',
+                      icon: Icons.person_outline,
+                      validator: (value) =>
+                          (value == null || value.trim().isEmpty)
+                              ? 'Informe seu nome.'
+                              : null,
+                    ),
+                    const SizedBox(height: 12),
+                    _field(
+                      controller: _email,
+                      label: 'E-mail',
+                      icon: Icons.email_outlined,
+                      validator: _validateEmail,
+                    ),
+                    const SizedBox(height: 12),
+                    _field(
+                      controller: _password,
+                      label: 'Senha',
+                      icon: Icons.lock_outline,
+                      obscure: true,
+                      validator: (value) => (value == null || value.length < 6)
+                          ? 'A senha deve ter pelo menos 6 caracteres.'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    _field(
+                      controller: _confirmPassword,
+                      label: 'Confirmar senha',
+                      icon: Icons.lock_reset_outlined,
+                      obscure: true,
+                      validator: (value) =>
+                          value != _password.text ? 'As senhas não conferem.' : null,
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(_error!,
+                          style: const TextStyle(color: Color(0xFFFF8A91))),
+                    ],
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: _loading ? null : _createAccount,
+                      child: _loading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Text('CRIAR CONTA'),
+                    ),
+                    TextButton(
+                      onPressed: _loading ? null : () => Navigator.pop(context),
+                      child: const Text('Já tenho conta'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _field({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    required FormFieldValidator<String> validator,
+    bool obscure = false,
+  }) {
+    return TextFormField(
+      controller: controller,
+      obscureText: obscure,
+      keyboardType: label == 'E-mail'
+          ? TextInputType.emailAddress
+          : TextInputType.text,
+      validator: validator,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon),
+        filled: true,
+        fillColor: const Color(0xFF18243A),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
+}
+
+String? _validateEmail(String? value) {
+  final email = value?.trim() ?? '';
+  if (email.isEmpty) return 'Informe seu e-mail.';
+  if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+    return 'Informe um e-mail válido.';
+  }
+  return null;
 }
 
 class MainPage extends StatefulWidget {
