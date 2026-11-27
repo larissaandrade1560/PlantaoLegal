@@ -934,6 +934,7 @@ class _EmployeeFormSheetState extends State<EmployeeFormSheet> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _department.isEmpty ? null : _department,
                 decoration: _decoration(
                   'Área de atuação *',
@@ -941,8 +942,14 @@ class _EmployeeFormSheetState extends State<EmployeeFormSheet> {
                 ),
                 items: departments
                     .map(
-                      (value) =>
-                          DropdownMenuItem(value: value, child: Text(value)),
+                      (value) => DropdownMenuItem(
+                        value: value,
+                        child: Text(
+                          value,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     )
                     .toList(),
                 validator: (value) =>
@@ -957,13 +964,20 @@ class _EmployeeFormSheetState extends State<EmployeeFormSheet> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 key: ValueKey(_department),
                 initialValue: _role.isEmpty ? null : _role,
                 decoration: _decoration('Cargo *', Icons.badge_outlined),
                 items: roles
                     .map(
-                      (value) =>
-                          DropdownMenuItem(value: value, child: Text(value)),
+                      (value) => DropdownMenuItem(
+                        value: value,
+                        child: Text(
+                          value,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     )
                     .toList(),
                 validator: (value) =>
@@ -984,6 +998,7 @@ class _EmployeeFormSheetState extends State<EmployeeFormSheet> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<bool>(
+                isExpanded: true,
                 initialValue: _active,
                 decoration: _decoration('Status', Icons.toggle_on_outlined),
                 items: const [
@@ -1008,6 +1023,7 @@ class _EmployeeFormSheetState extends State<EmployeeFormSheet> {
                 childrenPadding: const EdgeInsets.only(bottom: 12),
                 children: [
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _scale,
                     decoration: _decoration('Tipo de escala', Icons.event_repeat),
                     items: const [

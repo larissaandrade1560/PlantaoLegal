@@ -7,6 +7,12 @@ flutter pub get
 flutter run -d chrome
 ```
 
+Para executar no Microsoft Edge:
+
+```powershell
+flutter run -d edge
+```
+
 Para executar no Android, inicie um emulador ou conecte um dispositivo com depuração USB e use `flutter run`. Para análise e testes:
 
 ```powershell
@@ -16,7 +22,7 @@ flutter test
 
 ## Firebase
 
-O projeto Firebase ainda precisa ser criado e vinculado por alguém autenticado na conta Google responsável. Ative Authentication por e-mail/senha e Cloud Firestore; cadastre apps Web e Android (Application ID `br.com.app.plantaolegal`). Na pasta `app`, rode `flutterfire configure` para gerar `lib/firebase_options.dart` e use `DefaultFirebaseOptions.currentPlatform` na inicialização. O ID em `.firebaserc` (`app-plantao-legal`) é provisório e pode estar indisponível.
+O projeto Firebase configurado em `.firebaserc` é `app-plantao-legal`. Ative Authentication por e-mail/senha e Cloud Firestore. Os apps Web e Android estão configurados (Android Application ID `plantao.legal.app`); as opções ficam em `lib/firebase_options.dart` e são usadas na inicialização. Para atualizar a configuração, execute `firebase login` e depois `flutterfire configure --project=app-plantao-legal --platforms=web,android` na pasta `app`.
 
 Publique as regras definidas em `firestore.rules` com `firebase deploy --only firestore:rules`. Novas contas são `pessoal/pending`; o primeiro RH deve ser promovido manualmente no Console do Firestore para `role: rh`, `status: active`, `employeeId: null`. O RH associa manualmente cada conta Pessoal ao documento de funcionário correspondente. Veja os passos detalhados em [docs/modelagem-do-app.md](../docs/modelagem-do-app.md).
 

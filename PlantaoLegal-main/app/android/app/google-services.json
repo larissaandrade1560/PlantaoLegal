@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "76567783779",
+    "firebase_url": "https://app-plantao-legal-default-rtdb.firebaseio.com",
     "project_id": "app-plantao-legal",
     "storage_bucket": "app-plantao-legal.firebasestorage.app"
   },
@@ -12,6 +13,7 @@
           "package_name": "plantao.legal.app"
         }
       },
+      "oauth_client": [],
       "api_key": [
         {
           "current_key": "AIzaSyD84-PoE_OB_RFI2sNNVmsAD6ks75HR4wI"

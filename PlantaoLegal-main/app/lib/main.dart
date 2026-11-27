@@ -12,6 +12,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import 'firebase_options.dart';
 import 'models/employee.dart';
 import 'models/plantao.dart';
 import 'models/user_profile.dart';
@@ -38,7 +39,9 @@ Future<void> main() async {
   FirebaseAuth? auth;
   FirebaseFirestore? firestore;
   try {
-    await Firebase.initializeApp();
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
     auth = FirebaseAuth.instance;
     firestore = FirebaseFirestore.instance;
   } catch (error) {
@@ -935,6 +938,7 @@ class SummaryPage extends StatelessWidget {
           children: [
             Text(
               DateFormat('EEE dd MMM', 'pt_BR').format(now).toUpperCase(),
+
               style: const TextStyle(
                 color: _mutedColor,
                 fontSize: 10,
@@ -1709,21 +1713,24 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
                 ),
               ],
               if ((_selectedEmployee?.jornada.defaultBreakMinutes ?? 0) > 0)
-                CheckboxListTile(
-                  value: _noInterval,
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Não houve intervalo neste plantão',
-                    style: TextStyle(fontSize: 11),
+                Material(
+                  color: Colors.transparent,
+                  child: CheckboxListTile(
+                    value: _noInterval,
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Não houve intervalo neste plantão',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                    onChanged: (value) => setState(() {
+                      _noInterval = value ?? false;
+                      if (_noInterval) {
+                        _intervalStart = null;
+                        _intervalEnd = null;
+                      }
+                    }),
                   ),
-                  onChanged: (value) => setState(() {
-                    _noInterval = value ?? false;
-                    if (_noInterval) {
-                      _intervalStart = null;
-                      _intervalEnd = null;
-                    }
-                  }),
                 ),
               if (_intervalStart != null || _intervalEnd != null)
                 Align(
@@ -2298,7 +2305,7 @@ class _MonthlyPageState extends State<MonthlyPage> {
                     '${item.effectiveHours.toStringAsFixed(1)}h',
                     style: const TextStyle(
                       color: _orangeColor,
-                      fontSize: 13,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
