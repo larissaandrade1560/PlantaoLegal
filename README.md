@@ -30,6 +30,8 @@ O aplicativo deve permitir:
 
 ## Aplicativo Flutter (Unidade II)
 
+> **Atenção:** clone o projeto numa pasta sem acentos (ex.: `C:devPlantaoLegal`); o Android não compila em caminhos como `projetoplantão`.
+
 O código está em [`app/`](./app/). Stack: **Dart + Flutter + Firebase (Authentication + Cloud Firestore)**, com **Riverpod** e **Clean Architecture**.
 
 ```powershell
@@ -74,6 +76,7 @@ Projeto `app-plantao-legal` (já configurado em `app/lib/firebase_options.dart` 
 - [Diagrama de classes (Mermaid)](./docs/diagrama-classes.mmd)
 - [Escopo, EAP e sprints](./docs/escopo-e-planejamento.md)
 - [Registro de uso de IA](./docs/uso-de-ia.md)
+- [Slides da apresentação](https://claude.ai/artifact/CQyx2vJMRQsSHZryUqQURu) (privado: compartilhe pelo menu Share antes de divulgar)
 ## Principais funcionalidades
 
 O protótipo contempla as seguintes funcionalidades:
@@ -130,12 +133,28 @@ Tela Inicial
 
 ## Participação individual
 
+### Unidade I
+
 - Larissa Andrade — Liderança no projeto, definição do problema, requisitos, documentação, slides e prototipação.
 - Matheus Costa — Apoio na definição e revisão das funcionalidades e suporte na prototipação, revisão da documentação.
 - Gabriel Ramalho — Apoio na estrutura dos requisitos funcionais e do CRUD
 - Genilson Dias — Apoio em requisitos não funcionais, privacidade, apoio nos requisitos referentes ao Github e apresentação do projeto.
 - Hunald Barreto — Revisão final
 
+### Unidade II
+
+- **Larissa Andrade** — Coordenação da Unidade II e reestruturação do aplicativo Flutter conforme o aditivo (com apoio de IA, documentado em `docs/uso-de-ia.md`):
+  - consolidação do repositório em `app/` e remoção da cópia duplicada;
+  - camada de domínio: contratos/vínculos, cálculo de carga com plantões que atravessam dias e horário de verão, Bateria Humana, detecção de conflitos, previsão de exaustão e estatísticas mensais;
+  - camada de dados: persistência offline-first, fila de sincronização via Wi-Fi, Firebase Auth/Firestore, relatórios PDF/CSV com cópia criptografada e notificações locais;
+  - telas de login, cadastro, resumo, novo plantão, mensal, exportação e vínculos, seguindo o protótipo do Figma;
+  - 20 testes automatizados; regras do Firestore; ajustes de build Android (memória do Gradle, AGP 9.1.1, Gradle 9.5.0);
+  - documentação técnica (casos de uso, diagrama de classes, modelagem Firestore, fluxo de navegação, escopo/EAP/sprints, uso de IA) e slides da apresentação.
+  - Evidência: commits de 29–30/11/2026 na conta `larissaandrade1560`.
+- Genilson Dias — Primeira versão do app Flutter da Unidade II e configuração do projeto Firebase (`app-plantao-legal`) — commits de 27/11/2026.
+- Matheus Costa — [descrever a participação na Unidade II]
+- Gabriel Ramalho — [descrever a participação na Unidade II]
+- Hunald Barreto — [descrever a participação na Unidade II]
 ## Estrutura do repositório
 
 ```text

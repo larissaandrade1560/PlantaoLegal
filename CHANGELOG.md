@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.7.1] - 2026-11-30 - Build Android e apresentação
+
+Responsável: Larissa Andrade
+
+### Corrigido
+
+- Memória do Gradle limitada a 2 GB (antes 8 GB, que travava máquinas com 8 GB de RAM).
+- Android Gradle Plugin atualizado para 9.1.1 e Gradle para 9.5.0, exigidos pelo Flutter 3.50.
+
+### Adicionado
+
+- Slides da apresentação da Unidade II (link no README).
+- Participação individual da Unidade II no README.
+
+### Observado
+
+- O Android não compila em pastas com acento no caminho (ex.: `projetoplantão`): use um caminho como `C:\dev\PlantaoLegal`.
+- A primeira compilação Android exige o NDK 28.2.13676358 (Android Studio → SDK Manager → SDK Tools → NDK).
+
+
 ## [0.7.0] - 2026-11-29 - Unidade II: aditivo, Riverpod e Clean Architecture
 
 ### Adicionado
