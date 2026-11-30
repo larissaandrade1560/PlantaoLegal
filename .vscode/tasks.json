@@ -2,40 +2,18 @@
 	"version": "2.0.0",
 	"tasks": [
 		{
-			"label": "Validar tela de login Flutter",
+			"label": "Analisar e testar app Flutter",
 			"type": "shell",
-			"command": "powershell",
-			"args": [
-				"-NoProfile",
-				"-Command",
-				"Set-Location 'c:\\Users\\genil\\Downloads\\PlantaoLegal-main\\PlantaoLegal-main\\app'; flutter analyze; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; flutter test"
-			],
-			"isBackground": false,
+			"command": "flutter analyze; flutter test",
+			"options": { "cwd": "${workspaceFolder}/app" },
 			"problemMatcher": [],
 			"group": "test"
 		},
 		{
-			"label": "Abrir app Plantão Legal",
+			"label": "Abrir app no Chrome",
 			"type": "shell",
-			"command": "powershell",
-			"args": [
-				"-NoProfile",
-				"-Command",
-				"Set-Location 'c:\\Users\\genil\\Downloads\\PlantaoLegal-main\\PlantaoLegal-main\\app'; flutter run -d web-server --web-hostname 127.0.0.1 --web-port 7357"
-			],
-			"isBackground": true,
-			"problemMatcher": [],
-			"group": "build"
-		},
-		{
-			"label": "Run Flutter on Android device",
-			"type": "shell",
-			"command": "flutter",
-			"args": [
-				"-C",
-				"app",
-				"run"
-			],
+			"command": "flutter run -d chrome",
+			"options": { "cwd": "${workspaceFolder}/app" },
 			"isBackground": true,
 			"problemMatcher": []
 		}
