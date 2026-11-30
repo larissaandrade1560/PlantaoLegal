@@ -30,7 +30,7 @@ O aplicativo deve permitir:
 
 ## Aplicativo Flutter (Unidade II)
 
-> **Atenção:** clone o projeto numa pasta sem acentos (ex.: `C:devPlantaoLegal`); o Android não compila em caminhos como `projetoplantão`.
+> **Atenção:** clone o projeto numa pasta sem acentos (ex.: `C:/dev/PlantaoLegal`); o Android não compila em caminhos como `projetoplantão`.
 
 O código está em [`app/`](./app/). Stack: **Dart + Flutter + Firebase (Authentication + Cloud Firestore)**, com **Riverpod** e **Clean Architecture**.
 
