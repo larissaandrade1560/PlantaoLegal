@@ -1,4 +1,32 @@
 # Changelog
+
+## [0.7.0] - 2026-11-29 - Unidade II: aditivo, Riverpod e Clean Architecture
+
+### Adicionado
+
+- Arquitetura em camadas (`domain`, `data`, `presentation`, `core`) com gerência de estado Riverpod.
+- CRUD de vínculos (contratos) com instituição, cargo, carga horária, limite semanal e remuneração; cada plantão pertence a um contrato.
+- "Bateria Humana" consolidada de todos os vínculos, considerando duração, plantões consecutivos, descanso entre jornadas e plantões noturnos; vermelha acima de 60h.
+- Detecção automática de sobreposição (bloqueia salvar), descanso < 11h, jornadas > 12h e > 24h, limite do vínculo e 7 dias sem descanso.
+- Previsão de exaustão para as próximas duas semanas.
+- Dashboard consolidado e por vínculo; tela de vínculos.
+- Edição de plantões, plantões de vários dias e cálculo seguro contra horário de verão/fusos (instantes UTC).
+- Notificação local diária às 20h enquanto a semana passar de 60h e lembrete de fim de plantão (com reagendamento após reboot).
+- Relatório PDF completo, CSV para Excel, estatísticas mensais e compartilhamento no WhatsApp.
+- Cópia local do relatório criptografada com AES-256-GCM (chave no Android Keystore).
+- Persistência offline-first e fila de sincronização resiliente (coalescência, backoff exponencial), sincronizando somente via Wi-Fi.
+- Tela de cadastro com profissão, vínculo inicial e aviso de confidencialidade; recuperação de senha.
+- 20 testes automatizados (domínio, dados e widgets).
+- Regras do Firestore por usuário com validação de campos.
+- Documentação: casos de uso com o aditivo, diagrama de classes, modelagem Firestore e mapeamento Dart → Firestore, fluxo de navegação, escopo/EAP/sprints e registro de uso de IA.
+
+### Alterado
+
+- App consolidado em `app/` (removida a cópia duplicada `PlantaoLegal-main/`).
+- Modelo de perfis RH/funcionário substituído pelo modelo do estudo de caso (trabalhador → contratos → plantões).
+- Android: `minSdk 24` (Android 7.0) e desugaring para notificações agendadas.
+- Dependências atualizadas; `printing` substituído por `share_plus`.
+
 ## [0.6.1] - Validação de acesso e cadastro
 
 ### Adicionado

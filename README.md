@@ -28,26 +28,52 @@ O aplicativo deve permitir:
 - gerar relatórios locais em PDF;
 - manter funcionamento offline com privacidade.
 
-## Aplicativo Flutter
+## Aplicativo Flutter (Unidade II)
 
-O código do aplicativo está em [`app/`](./app/). Para abrir uma prévia no Chrome:
+O código está em [`app/`](./app/). Stack: **Dart + Flutter + Firebase (Authentication + Cloud Firestore)**, com **Riverpod** e **Clean Architecture**.
 
 ```powershell
 cd app
 flutter pub get
-flutter run -d chrome
+flutter run            # emulador/dispositivo Android
+flutter run -d chrome  # prévia no navegador
+flutter test           # 20 testes automatizados
 ```
 
-Para executar no Android, inicie um emulador ou conecte um dispositivo com depuração USB e rode `flutter run` dentro de `app/`.
+### Telas (fiéis ao protótipo do Figma)
 
-O Firebase ainda precisa ser configurado pelo grupo. Sem as credenciais, o app abre em modo demonstrativo local; autenticação real e sincronização Firestore não estarão disponíveis.
+| Tela | O que faz |
+| --- | --- |
+| Login / Cadastro | E-mail e senha (Firebase Auth), recuperação de senha, profissão e vínculo inicial |
+| Resumo | Bateria Humana consolidada, horas da semana/mês, alertas de conflito, painel por vínculo, plantões da semana, previsão de exaustão |
+| Plantão | Novo/editar plantão em até 3 interações; duração calculada (19h→7h, vários dias); vínculo e tipo de atividade |
+| Mensal | Calendário do mês, bateria média, estatísticas e histórico por semana |
+| Exportar | Estatísticas mensais, PDF completo e CSV (Excel), compartilhamento no WhatsApp |
+| Vínculos | CRUD de contratos (instituição, carga, limite semanal, remuneração) |
 
-## Artefatos e planejamento
+### Regras do aditivo implementadas
 
-- [Modelagem, casos de uso, classes e mapeamento Firestore](./docs/modelagem-do-app.md)
-- [Escopo, EAP e planejamento de sprints](./docs/escopo-e-planejamento.md)
-- [Registro de uso de IA e bibliotecas](./docs/uso-de-ia.md)
+- N contratos por usuário; cada plantão pertence a um contrato; bateria soma todos em tempo real.
+- Bateria considera duração, plantões consecutivos, descanso entre jornadas (< 11h) e plantões noturnos; fica vermelha acima de 60h.
+- Detecção de sobreposição (bloqueia salvar), descanso insuficiente, jornada > 12h / > 24h, limite do vínculo e 7 dias sem folga.
+- Notificação local diária às 20h enquanto a semana passar de 60h; lembrete de fim de plantão.
+- Offline-first: tudo é salvo no aparelho; **fila de sincronização resiliente** (coalescência + backoff) envia ao Firestore **somente via Wi-Fi**.
+- Relatórios gerados localmente; cópia no aparelho **criptografada (AES-256-GCM)**; nunca enviados ao Firebase.
+- Datas guardadas como instantes UTC: cálculos corretos com horário de verão, fusos e plantões de vários dias.
+- Previsão de exaustão das próximas 2 semanas (escala futura + média histórica, curva logística).
 
+### Firebase
+
+Projeto `app-plantao-legal` (já configurado em `app/lib/firebase_options.dart` e `app/android/app/google-services.json`). No Firebase Console é preciso:
+1. **Authentication → Sign-in method → E-mail/senha: ativar.**
+2. **Firestore Database: criar** e publicar as regras de [`app/firestore.rules`](./app/firestore.rules) (`firebase deploy --only firestore:rules`).
+
+## Artefatos técnicos (Unidade II)
+
+- [Casos de uso, diagrama de classes, modelagem Firestore, mapeamento Dart → Firestore, arquitetura e fluxo de navegação](./docs/modelagem-do-app.md)
+- [Diagrama de classes (Mermaid)](./docs/diagrama-classes.mmd)
+- [Escopo, EAP e sprints](./docs/escopo-e-planejamento.md)
+- [Registro de uso de IA](./docs/uso-de-ia.md)
 ## Principais funcionalidades
 
 O protótipo contempla as seguintes funcionalidades:
@@ -119,12 +145,19 @@ PlantaoLegal/
 ├── CHANGELOG.md
 ├── app/
 │   ├── lib/
-│   ├── test/
+│   │   ├── main.dart, app.dart        # inicialização (Firebase, Riverpod) e AuthGate
+│   │   ├── core/                      # tema, utilitários de data (DST), criptografia
+│   │   ├── domain/                    # entidades, regras (bateria, conflitos, previsão), interfaces
+│   │   ├── data/                      # armazenamento local, fila de sync, Firebase, PDF/CSV, notificações
+│   │   └── presentation/              # providers Riverpod, telas e widgets
+│   ├── test/                          # testes de domínio, dados e widgets
+│   ├── firestore.rules
 │   └── pubspec.yaml
 │
 └── docs/
     ├── escopo-e-planejamento.md
     ├── modelagem-do-app.md
+    ├── diagrama-classes.mmd
     ├── uso-de-ia.md
     ├── benchmark.md
     ├── estudo-de-caso.md
