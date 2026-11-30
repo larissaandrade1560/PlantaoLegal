@@ -1,140 +1,52 @@
 rules_version = '2';
 
+// Plantão Legal — cada trabalhador acessa somente os próprios dados.
+//
+// users/{uid}                      perfil (nome, e-mail, profissão)
+// users/{uid}/contratos/{id}       vínculos empregatícios
+// users/{uid}/plantoes/{id}        plantões (campo contratoId → contrato)
+//
+// Relatórios (PDF/CSV) NUNCA são enviados ao Firebase: são gerados e
+// guardados apenas no aparelho, criptografados.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() {
-      return request.auth != null;
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
     }
 
-    function userPath(uid) {
-      return /databases/$(database)/documents/usuarios/$(uid);
+    function validContrato() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['id', 'instituicao', 'limiteSemanal', 'updatedAt'])
+        && d.instituicao is string && d.instituicao.size() > 0
+        && d.limiteSemanal is number && d.limiteSemanal > 0
+        && d.limiteSemanal <= 168;
     }
 
-    function hasUserProfile() {
-      return signedIn() && exists(userPath(request.auth.uid));
+    function validPlantao() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['id', 'contratoId', 'inicio', 'fim', 'updatedAt'])
+        && d.inicio is int && d.fim is int
+        && d.fim > d.inicio
+        // no máximo 72h por registro
+        && d.fim - d.inicio <= 72 * 60 * 60 * 1000;
     }
 
-    function userProfile() {
-      return get(userPath(request.auth.uid)).data;
-    }
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
 
-    function isActiveRh() {
-      return hasUserProfile()
-        && userProfile().get('role', '') == 'rh'
-        && userProfile().get('status', '') == 'active';
-    }
+      match /contratos/{contratoId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validContrato();
+        // Exclusão é lógica (deleted: true), não física.
+        allow delete: if false;
+      }
 
-    function isLinkedEmployee(employeeId) {
-      return hasUserProfile()
-        && userProfile().get('role', '') == 'pessoal'
-        && userProfile().get('status', '') == 'active'
-        && userProfile().get('employeeId', '') == employeeId;
-    }
-
-    match /usuarios/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || isActiveRh());
-      allow list: if isActiveRh();
-
-      allow create: if signedIn()
-        && request.auth.uid == uid
-        && request.resource.data.keys().hasAll([
-          'uid', 'email', 'nome', 'role', 'status', 'employeeId', 'createdAt'
-        ])
-        && request.resource.data.keys().hasOnly([
-          'uid', 'email', 'nome', 'role', 'status', 'employeeId', 'createdAt'
-        ])
-        && request.resource.data.uid == uid
-        && request.resource.data.email == request.auth.token.email
-        && request.resource.data.role == 'pessoal'
-        && request.resource.data.status == 'pending'
-        && request.resource.data.employeeId == null;
-
-      allow update: if isActiveRh()
-        && request.resource.data.keys().hasAll([
-          'uid', 'email', 'nome', 'role', 'status', 'employeeId', 'createdAt'
-        ])
-        && request.resource.data.keys().hasOnly([
-          'uid', 'email', 'nome', 'role', 'status', 'employeeId', 'createdAt'
-        ])
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.email == resource.data.email
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.role in ['pessoal', 'rh']
-        && request.resource.data.status in ['pending', 'active', 'disabled']
-        && (
-          request.resource.data.employeeId == null
-          || request.resource.data.employeeId is string
-        )
-        && (
-          (
-            request.resource.data.role == 'rh'
-            && request.resource.data.status == 'active'
-            && request.resource.data.employeeId == null
-          )
-          || (
-            request.resource.data.role == 'pessoal'
-            && (
-              (
-                request.resource.data.status == 'pending'
-                && request.resource.data.employeeId == null
-              )
-              || (
-                request.resource.data.status == 'active'
-                && request.resource.data.employeeId is string
-                && request.resource.data.employeeId.size() > 0
-              )
-              || request.resource.data.status == 'disabled'
-            )
-          )
-        );
-      allow delete: if false;
-    }
-
-    match /hospitais/{hospitalId}/funcionarios/{employeeId} {
-      allow get, list: if hospitalId == 'principal'
-        && (isActiveRh() || isLinkedEmployee(employeeId));
-      allow create, update: if hospitalId == 'principal'
-        && isActiveRh()
-        && !request.resource.data.keys().hasAny(['salary']);
-      allow delete: if false;
-    }
-
-    match /hospitais/{hospitalId}/plantoes/{shiftId} {
-      allow read: if hospitalId == 'principal'
-        && (
-          isActiveRh()
-          || (
-            isLinkedEmployee(resource.data.get('employeeId', ''))
-            && resource.data.get('deletedAt', null) == null
-          )
-        );
-
-      allow create: if hospitalId == 'principal'
-        && request.resource.data.keys().hasAll([
-          'id', 'employeeId', 'createdBy', 'deletedAt', 'deletedBy'
-        ])
-        && request.resource.data.employeeId is string
-        && request.resource.data.createdBy is string
-        && request.resource.data.get('deletedAt', null) == null
-        && request.resource.data.get('deletedBy', null) == null
-        && (
-          isActiveRh()
-          || (
-            isLinkedEmployee(request.resource.data.employeeId)
-            && request.resource.data.createdBy == request.auth.uid
-          )
-        );
-
-      allow update: if hospitalId == 'principal'
-        && isActiveRh()
-        && resource.data.get('deletedAt', null) == null
-        && request.resource.data.get('deletedAt', null) is timestamp
-        && request.resource.data.get('deletedBy', null) == request.auth.uid
-        && request.resource.data.get('employeeId', '') == resource.data.get('employeeId', '')
-        && request.resource.data.get('createdBy', '') == resource.data.get('createdBy', '')
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['deletedAt', 'deletedBy']);
-      allow delete: if false;
+      match /plantoes/{plantaoId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validPlantao();
+        allow delete: if false;
+      }
     }
 
     match /{document=**} {
