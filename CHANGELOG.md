@@ -1,51 +1,131 @@
 # Changelog
+## [0.9.0] - Compartilhamento de PDF, notificações diárias (>60h), datas complexas/DST e fila resiliente Offline-First
 
-## [0.7.1] - 2026-11-30 - Build Android e apresentação
+### Adicionado
 
-Responsável: Larissa Andrade
+- **Compartilhamento direto do relatório PDF (WhatsApp / apps):** novo botão **COMPARTILHAR PDF (WHATSAPP)** na aba **Relatório** ([main.dart](app/lib/main.dart)) utilizando `Printing.sharePdf(...)`, preservando integralmente o design do PDF gerado em [report_export_service.dart](app/lib/services/report_export_service.dart).
+- **Notificações locais recorrentes e configuração nativa Android em background:**
+  - Novo serviço [notification_service.dart](app/lib/services/notification_service.dart) integrado a `flutter_local_notifications` e `timezone`.
+  - Agendamento automático de alerta diário às **20:00** sempre que a carga semanal consolidada ultrapassar **60h**, com cancelamento automático assim que a carga voltar para **≤ 60h** (ou ao desconectar).
+  - Lembretes locais no término de plantões futuros/em andamento e indicador visual na tela inicial quando o alerta diário estiver ativo.
+  - Permissões (`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`, `VIBRATE`), receivers de agendamento/boot no [AndroidManifest.xml](app/android/app/src/main/AndroidManifest.xml), `minSdk >= 24` (Android 7.0+) e `coreLibraryDesugaring` no [build.gradle.kts](app/android/app/build.gradle.kts).
+- **Datas complexas, plantões multi-dia, fusos horários IANA e horário de verão (DST):**
+  - Novo motor [shift_time_calculator.dart](app/lib/services/shift_time_calculator.dart) com conversão para UTC via base IANA (`timezone`), tratando sem erro dias de 23h/25h em transições de horário de verão (DST), intervalos após a meia-noite e plantões atravessando vários dias consecutivos (até 72h).
+  - Campo opcional `timeZoneId` em [plantao.dart](app/lib/models/plantao.dart) (100% retrocompatível), cálculo noturno ajustado em [night_hours_calculator.dart](app/lib/services/night_hours_calculator.dart) e comparação em UTC real em [schedule_validation_service.dart](app/lib/services/schedule_validation_service.dart) para conflitos e descanso interjornada `< 11h` entre fusos diferentes.
+  - Barra recolhível **Múltiplos dias & Fuso** (`Auto`, `+1 dia`, `+2 dias`, `+3 dias` e seletor de fuso IANA) em `AddPlantaoPage`, mantendo o fluxo rápido do cadastro diário.
+- **Persistência Offline-First, fila de sincronização resiliente (Wi-Fi) e contratos no Firestore:**
+  - Novo serviço [sync_queue_service.dart](app/lib/services/sync_queue_service.dart) com fila persistente local, deduplicação por registro, contagem de tentativas/erros e drenagem automática somente quando conectado ao Wi-Fi.
+  - Integração Offline-First em [plantao_repository.dart](app/lib/services/plantao_repository.dart) e [contract_repository.dart](app/lib/services/contract_repository.dart) (incluindo sincronização da coleção `hospitais/principal/contratos` no Firestore) e indicador discreto de pendências na UI.
+  - Regras de segurança atualizadas em [firestore.rules](app/firestore.rules) com suporte a perfil **ADM**, CRUD de contratos pelo próprio empregado e edição/arquivamento dos próprios plantões.
+
+### Verificação
+
+- `flutter analyze`: 0 novos avisos/erros.
+- `flutter test`: **56/56** testes automatizados aprovados (8 novos testes cobrindo compartilhamento de PDF, notificação diária 20h > 60h e cancelamento, lembrete de fim de plantão, DST entrada/saída, plantões multi-dia, conflito entre fusos diferentes e fila resiliente Offline-First).
+
+## [0.8.4] - Correção de conta RH na Equipe e melhorias da revisão completa
 
 ### Corrigido
 
-- Memória do Gradle limitada a 2 GB (antes 8 GB, que travava máquinas com 8 GB de RAM).
-- Android Gradle Plugin atualizado para 9.1.1 e Gradle para 9.5.0, exigidos pelo Flutter 3.50.
+- **Conta RH/ADM não aparece mais como funcionário na Equipe:** ao promover uma conta para **RH** ou **ADM** (ou removê-la no painel ADM), o sistema agora limpa automaticamente o registro antigo de funcionário e contrato órfão (`EmployeeRepository.removeLocal` e `ContractRepository.deleteByEmployee`), além de filtrar contas RH/ADM tanto no painel do hospital quanto na visão global do ADM.
+- **Proteção contra sobrescrita de edições locais (`PlantaoRepository` e `EmployeeRepository`):** quando uma edição local ainda não puder ser gravada no Firestore devido às regras remotas, o recarregamento não volta mais para a versão antiga da nuvem.
+- **Alertas de interjornada no painel do RH com dados consolidados (LGPD):** cards de plantões da semana no painel do RH agora sinalizam interjornada < 11h considerando o histórico consolidado do trabalhador, sem expor nomes ou detalhes de outros hospitais.
+
+### Melhorado
+
+- **Sincronização automática do cargo ao trocar de contrato no Novo Plantão:** trocar o hospital/trabalho no seletor atualiza automaticamente a atividade para o cargo daquele contrato e exibe um destaque visual quando o cargo for personalizado (fora dos 6 atalhos fixos, ex.: `Atendente`, `Porteiro`).
+- **Filtro de dia mais claro na aba Mensal:** ao tocar em um dia do calendário, exibe a faixa `Filtrando dia dd/MM/yyyy` com botão rápido **Ver mês inteiro**.
+- **Atalho Enter no Login:** pressionar Enter no campo de senha aciona o login diretamente.
+- 4 novos testes automatizados (total **48/48**).
+
+## [0.8.3] - Edição de plantões existentes (CRUD completo)
 
 ### Adicionado
 
-- Slides da apresentação da Unidade II (link no README).
-- Participação individual da Unidade II no README.
+- Botão **Editar plantão** (`Icons.edit_outlined`) nos cards de plantão das abas **Resumo** e **Mensal** (para Empregado e RH), abrindo a tela **Editar plantão** pré-preenchida com data, horários, intervalo, atividade e contrato.
+- Validação de conflitos e alertas durante a edição ignorando o próprio plantão editado (`editingRecord.id`), mas bloqueando sobreposição com outros plantões.
+- 2 novos testes automatizados (total **44/44**) cobrindo edição de plantão sem falso conflito e fluxo completo a partir da aba Mensal.
 
-### Observado
-
-- O Android não compila em pastas com acento no caminho (ex.: `projetoplantão`): use um caminho como `C:\dev\PlantaoLegal`.
-- A primeira compilação Android exige o NDK 28.2.13676358 (Android Studio → SDK Manager → SDK Tools → NDK).
-
-
-## [0.7.0] - 2026-11-29 - Unidade II: aditivo, Riverpod e Clean Architecture
+## [0.8.2] - Escala recorrente por dias da semana no cadastro de plantões
 
 ### Adicionado
 
-- Arquitetura em camadas (`domain`, `data`, `presentation`, `core`) com gerência de estado Riverpod.
-- CRUD de vínculos (contratos) com instituição, cargo, carga horária, limite semanal e remuneração; cada plantão pertence a um contrato.
-- "Bateria Humana" consolidada de todos os vínculos, considerando duração, plantões consecutivos, descanso entre jornadas e plantões noturnos; vermelha acima de 60h.
-- Detecção automática de sobreposição (bloqueia salvar), descanso < 11h, jornadas > 12h e > 24h, limite do vínculo e 7 dias sem descanso.
-- Previsão de exaustão para as próximas duas semanas.
-- Dashboard consolidado e por vínculo; tela de vínculos.
-- Edição de plantões, plantões de vários dias e cálculo seguro contra horário de verão/fusos (instantes UTC).
-- Notificação local diária às 20h enquanto a semana passar de 60h e lembrete de fim de plantão (com reagendamento após reboot).
-- Relatório PDF completo, CSV para Excel, estatísticas mensais e compartilhamento no WhatsApp.
-- Cópia local do relatório criptografada com AES-256-GCM (chave no Android Keystore).
-- Persistência offline-first e fila de sincronização resiliente (coalescência, backoff exponencial), sincronizando somente via Wi-Fi.
-- Tela de cadastro com profissão, vínculo inicial e aviso de confidencialidade; recuperação de senha.
-- 20 testes automatizados (domínio, dados e widgets).
-- Regras do Firestore por usuário com validação de campos.
-- Documentação: casos de uso com o aditivo, diagrama de classes, modelagem Firestore e mapeamento Dart → Firestore, fluxo de navegação, escopo/EAP/sprints e registro de uso de IA.
+- Seletor **`Dia único` | `Repetir na semana`** na tela **Novo Plantão** ([main.dart](app/lib/main.dart)), permitindo marcar dias da semana (`Seg` a `Dom`) e repetir por **1 semana**, **2 semanas** ou **1 mês (4 semanas)** de uma só vez.
+- Validação em lote de conflitos de escala e alertas de jornada ilegal/insegura para todas as datas geradas antes de salvar.
+- 2 novos testes automatizados (total **42/42**) cobrindo lançamento recorrente mensal e bloqueio em lote quando qualquer data futura conflita.
 
-### Alterado
+## [0.8.1] - Recuperação de senha, simplificação de Meus Trabalhos e remoção de contas no ADM
 
-- App consolidado em `app/` (removida a cópia duplicada `PlantaoLegal-main/`).
-- Modelo de perfis RH/funcionário substituído pelo modelo do estudo de caso (trabalhador → contratos → plantões).
-- Android: `minSdk 24` (Android 7.0) e desugaring para notificações agendadas.
-- Dependências atualizadas; `printing` substituído por `share_plus`.
+### Adicionado
+
+- Fluxo **Esqueci minha senha** na tela de **Login** integrado ao `sendPasswordResetEmail` do Firebase Authentication.
+- Opção **Remover conta da lista do app** dentro do gerenciamento de conta do **ADM**, ocultando contas antigas e removendo-as do catálogo de hospitais.
+
+### Ajustado
+
+- Removido o botão `+ Lançar plantão` de dentro de **Meus Trabalhos** e aprimorado o texto explicativo para deixar mais clara a diferença entre contratos fixos (**Meus Trabalhos**) e turnos diários (aba **Plantão**).
+
+## [0.8.0] - Perfil ADM padrão, múltiplos hospitais (RH) com privacidade e seleção oficial de hospitais
+
+### Adicionado
+
+- **Perfil ADM padrão (`adm@gmail.com`)** com painel dedicado (`AdmDashboardPage`) e tela exclusiva **Hospitais e Acessos**, responsável por liberar contas como **RH** definindo o **Nome do Hospital** e gerenciar/desativar contas.
+- **Catálogo de hospitais (`hospital_directory_repository.dart`)**: hospitais liberados pelo ADM como RH aparecem automaticamente no seletor de **Hospital / Local** tanto na tela **Criar conta** quanto em **Meus Trabalhos**, mantendo a opção **Outro local (avulso)**.
+- **Isolamento e privacidade entre hospitais (LGPD):** cada conta RH visualiza apenas os funcionários, plantões, calendário e relatórios do seu próprio hospital — mas continua vendo a **Bateria Humana consolidada real** do trabalhador (indicando horas externas de forma anônima, sem revelar outros hospitais).
+- Testes automatizados ampliados para **37/37** cobrindo ADM, promoção para RH/Hospital, isolamento multi-hospital com bateria consolidada e seleção de hospital nos contratos.
+
+### Ajustado
+
+- Removida a `Área de atuação` fixa da tela **Conta** e do **Cadastro**, pois o mesmo empregado pode exercer funções diferentes em cada hospital/trabalho.
+- Menu lateral (`☰`) do **RH** simplificado para **Conta**, **Equipe** e **Desconectar** (a gestão global de **Hospitais e Acessos** passou a ser exclusiva do **ADM**).
+
+## [0.7.1] - Correções de fluxo do plantão, exclusão de trabalhos, PDF profissional e Excel (CSV)
+
+### Adicionado
+
+- Botão **Excluir** permanente (com confirmação) para trabalhos/contratos em **Meus Trabalhos**, além de Editar e Arquivar.
+- Exportação de relatório em **Excel (CSV)** (`report_export_service.dart` + `csv_exporter.dart`) com codificação UTF-8 BOM e separador `;` para abrir corretamente no Excel em português.
+
+### Ajustado
+
+- Layout do **Relatório PDF** redesenhado com cabeçalho escuro corporativo, 4 cards de indicadores, selo colorido da Bateria Humana/NR-17, colunas calibradas sem quebra no meio das palavras e numeração de páginas.
+- Formulário **Novo Plantão** agora exibe horários em formato brasileiro **24h** (`12:00` / `18:00`) e redireciona automaticamente para o **Resumo** ao salvar com confirmação em destaque.
+
+### Corrigido
+
+- Falso aviso de conflito exibido imediatamente após salvar um plantão porque o formulário permanecia parado na mesma data/horário recém-gravados.
+- Botão **Remover plantão** do empregado na aba **Mensal**, que falhava por verificação restrita ao RH, além de persistir exclusões locais para não reaparecerem ao recarregar.
+- Caracteres inválidos (`☒`) no PDF causados por símbolos Unicode (`•`, `—`, `–`, `→`) não suportados pela fonte Helvetica padrão.
+
+## [0.7.0] - Separação Empregado/RH, múltiplos contratos, conflitos e alertas de jornada
+
+### Adicionado
+
+- Menu lateral no canto superior direito (`☰`) separado por perfil:
+  - Empregado: **Conta**, **Meus Trabalhos** e **Desconectar**;
+  - RH: **Conta**, **Equipe**, **Acessos** e **Desconectar**.
+- Nova tela **Minha Conta** (`AccountPage`) com dados do perfil, status ativo e vínculos.
+- Suporte a **múltiplos trabalhos/contratos** (`WorkContract`, `ContractRepository` e `ContractsPage`) com instituição, cargo, duração padrão, limite semanal e remuneração opcional; cada plantão pertence a um único contrato e a **Bateria Humana** consolida as horas de todos os contratos em tempo real.
+- Visão **consolidada e individual por vínculo** no Resumo (mantendo a Bateria Humana sempre consolidada) e filtro por trabalho na Visão Mensal.
+- Ícone visual de **Bateria Humana** por funcionário na aba **Equipe** do RH (`EmployeeBatteryBadge`), com indicador de carga semanal, nível de fadiga e detalhamento no perfil.
+- Motor automático de validação de escalas (`schedule_validation_service.dart`):
+  - **Bloqueio de conflitos/sobreposições** de horários entre plantões no mesmo dia, atravessando a madrugada ou entre contratos diferentes, com banner em tempo real e diálogo explicativo ao tentar salvar;
+  - **Identificação automática de jornadas ilegais ou inseguras** (carga > 60h/semana NR-17/OMS, descanso interjornada < 11h Art. 66 CLT, plantão > 6h sem intervalo Art. 71 CLT, jornada contínua efetiva > 12h, 7+ dias consecutivos sem folga Art. 67 CLT e excesso do limite do contrato), exibida para Empregado e RH.
+- Cadastro autônomo de novos usuários com área de atuação, cargo e escala, liberando entrada imediata na interface de Empregado enquanto o RH atua em modo de monitoramento.
+- Suporte ao cadastro de **datas futuras** no formulário de plantão (alinhado ao requisito de escala futura).
+- Exclusão de plantão com diálogo de confirmação na Visão Mensal também para o Empregado.
+- Coluna **Trabalho** e resumo por contrato no **Relatório PDF** mensal.
+- Suite ampliada para **29 testes automatizados** cobrindo separação de interfaces, múltiplos contratos, bateria na Equipe RH, detecção/bloqueio de conflitos, alertas de jornada, conta e remoção de plantão.
+
+### Ajustado
+
+- Identidade visual alinhada ao protótipo de alta fidelidade no Figma (tema escuro `#0B0F14` / `#141920`, azul calmo `#589CFF`, âmbar moderado `#D9A63B` e alerta vermelho `#E5484D` acima de 60h para contraste em uso noturno hospitalar), incluindo padronização das telas de **Acessos**, **Equipe** e **Relatório**.
+- Persistência offline-first reforcada para plantões, funcionários e contratos em `SharedPreferences` com fallback seguro caso o Firestore não esteja sincronizado.
+
+### Corrigido
+
+- Erro de `Target ID already exists` no Firestore Web ao inicializar listener de conectividade junto com o carregamento do perfil.
+- Status exibido como `Pendente` em `Conta` para usuários com cadastro autônomo ativo.
 
 ## [0.6.1] - Validação de acesso e cadastro
 

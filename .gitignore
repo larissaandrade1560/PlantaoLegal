@@ -1,2 +1,18 @@
+# IDEs e sistema
 .idea/
-*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+
+# Backups locais intocados
+PlantaoLegal-backup-original/
+PlantaoLegal-backup-larissa/
+*.zip
+
+# Flutter / Dart build
+app/build/
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+

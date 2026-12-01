@@ -1,115 +1,112 @@
 classDiagram
-  direction LR
-  class AppUser {
-    +String uid
-    +String email
-    +String nome
-    +TipoAtividade profissao
-    +primeiroNome() String
-    +toMap() Map
-    +fromMap(Map) AppUser
-  }
-  class Contrato {
-    +String id
-    +String instituicao
-    +String cargo
-    +double cargaHorariaSemanal
-    +double limiteSemanal
-    +double remuneracao
-    +TipoRemuneracao tipoRemuneracao
-    +DateTime updatedAt
-    +bool deleted
-    +remuneracaoEstimada(horas, plantoes) double
-    +toMap() Map
-    +fromMap(Map) Contrato
-  }
-  class Plantao {
-    +String id
-    +String contratoId
-    +DateTime inicio (UTC)
-    +DateTime fim (UTC)
-    +TipoAtividade tipoAtividade
-    +DateTime updatedAt
-    +bool deleted
-    +duracao() Duration
-    +horas() double
-    +sobrepoe(Plantao) bool
-    +horasEntre(de, ate) double
-    +toMap() Map
-    +fromMap(Map) Plantao
-  }
-  class Bateria {
-    +double carga
-    +double horasSemana
-    +double horasNoturnas
-    +int maiorSequencia
-    +int descansosCurtos
-    +status() StatusBateria
-    +acimaDoLimite() bool
-  }
-  class Alerta {
-    +TipoAlerta tipo
-    +Severidade severidade
-    +String titulo
-    +String mensagem
-    +List~String~ plantaoIds
-    +bloqueante() bool
-  }
-  class EstatisticasMensais {
-    +double horas
-    +double mediaSemanal
-    +int semanasAcimaDoLimite
-    +double horasNoturnas
-    +double bateriaMedia
-    +List~EstatisticaContrato~ porContrato
-    +calcular(...)$ EstatisticasMensais
-  }
-  class PrevisaoExaustao {
-    +List~PrevisaoSemana~ semanas
-    +double mediaHistorica
-    +probabilidade() double
-  }
-  class WorkloadCalculator {
-    +horasNoIntervalo(...)$ double
-    +horasNoturnas(Plantao)$ double
-    +maiorSequenciaDeDias(...)$ int
-    +descansosEntreJornadas(...)$ List
-  }
-  class BatteryCalculator {
-    +daSemana(plantoes, ref)$ Bateria
-    +mediaDoMes(plantoes, mes)$ double
-  }
-  class ConflictDetector {
-    +analisarSemana(...)$ List~Alerta~
-    +validarNovo(Plantao, existentes)$ List~Alerta~
-  }
-  class ExhaustionForecast {
-    +prever(plantoes, agora)$ PrevisaoExaustao
-  }
-  class AuthRepository {
-    <<interface>>
-    +entrar(email, senha) AppUser
-    +cadastrar(...) AppUser
-    +recuperarSenha(email)
-    +sair()
-  }
-  class JornadaRepository {
-    <<interface>>
-    +contratos() List~Contrato~
-    +plantoes() List~Plantao~
-    +salvarPlantao(Plantao)
-    +excluirPlantao(id)
-    +salvarContrato(Contrato)
-    +excluirContrato(id)
-  }
+    class Trabalhador {
+        -String id
+        -String nome
+        -String profissao
+        -String email
+        -String fusoHorario
+        +cadastrar() bool
+        +editarPerfil(String nome, String profissao) void
+        +consultarHistorico() List~Plantao~
+        +fromMap(Map~String, dynamic~ map) Trabalhador
+        +toMap() Map~String, dynamic~
+    }
 
-  AppUser "1" --> "0..*" Contrato : possui
-  Contrato "1" --> "0..*" Plantao : agrupa
-  BatteryCalculator ..> Bateria : cria
-  BatteryCalculator ..> WorkloadCalculator
-  ConflictDetector ..> Alerta : cria
-  ExhaustionForecast ..> PrevisaoExaustao : cria
-  EstatisticasMensais ..> BatteryCalculator
-  JornadaRepository ..> Plantao
-  JornadaRepository ..> Contrato
-  AuthRepository ..> AppUser
+    class Contrato {
+        -String id
+        -String trabalhadorId
+        -String instituicao
+        -double cargaHorariaPropria
+        -double remuneracao
+        -double limiteSemanal
+        +validarContrato() bool
+        +calcularHorasNoPeriodo(DateTime inicio, DateTime fim) double
+        +fromMap(Map~String, dynamic~ map) Contrato
+        +toMap() Map~String, dynamic~
+    }
+
+    class Plantao {
+        -String id
+        -String contratoId
+        -DateTime dataHoraInicio
+        -DateTime dataHoraFim
+        -String tipoAtividade
+        -double horasDescansoSubtraidas
+        -bool ehNoturno
+        +calcularDuracaoLiquida() double
+        +atravessaViradaDia() bool
+        +verificarSobreposicao(Plantao outro) bool
+        +registrarPlantao() bool
+        +editarPlantao() bool
+        +excluirPlantao() bool
+        +fromMap(Map~String, dynamic~ map) Plantao
+        +toMap() Map~String, dynamic~
+    }
+
+    class ControleJornada {
+        -String id
+        -String trabalhadorId
+        -double horasSemanaisConsolidadas
+        -double horasMensaisConsolidadas
+        -double limiteSemanalPadrao
+        +calcularHorasSemana(List~Contrato~ contratos, List~Plantao~ plantoes) double
+        +calcularHorasMes(List~Contrato~ contratos, List~Plantao~ plantoes) double
+        +calcularPorContrato(String contratoId, List~Plantao~ plantoes) double
+        +detectarConflitosEscala(List~Plantao~ plantoes) List~String~
+        +identificarJornadaInsegura() bool
+    }
+
+    class MonitorFadiga {
+        -double nivelFadiga
+        -String nivelRisco
+        -int plantoesConsecutivos
+        -double menorDescansoHoras
+        -double probabilidadeExaustao14Dias
+        +avaliarFadiga(ControleJornada jornada, List~Plantao~ plantoes) String
+        +calcularDescansoEntreJornadas(List~Plantao~ plantoes) double
+        +preverExaustaoProximasDuasSemanas(List~Plantao~ escalaFutura) double
+        +deveAlertarAs20h(double horasSemanais) bool
+    }
+
+    class BateriaHumana {
+        -int percentual
+        -String estado
+        -bool alertaCriticoVermelho
+        +calcularBateria(double nivelFadiga, double horasSemanais) int
+        +atualizarEstado() String
+        +exibirBateria() int
+    }
+
+    class Relatorio {
+        -String id
+        -String trabalhadorId
+        -DateTime periodoInicio
+        -DateTime periodoFim
+        -double totalHoras
+        -bool criptografado
+        +gerarRelatorioMensal() void
+        +exportarPDF() void
+        +exportarCSV() void
+        +compartilharWhatsApp() void
+    }
+
+    class Notificacao {
+        -String id
+        -String mensagem
+        -DateTime dataHora
+        -String tipo
+        -bool recorrente20h
+        +agendarAlertaDiario20h() void
+        +lembrarFimPlantao() void
+        +enviarAlertaConflito() void
+    }
+
+    Trabalhador "1" --> "0..*" Contrato : possui
+    Contrato "1" --> "0..*" Plantao : agrupa
+    Trabalhador "1" --> "1" ControleJornada : consolida
+    ControleJornada "1" --> "0..*" Plantao : avalia
+    ControleJornada "1" --> "1" MonitorFadiga : alimenta
+    MonitorFadiga "1" --> "1" BateriaHumana : atualiza
+    MonitorFadiga "1" --> "0..*" Notificacao : dispara
+    Trabalhador "1" --> "0..*" Relatorio : gera
+    Relatorio --> ControleJornada : resume

@@ -28,55 +28,35 @@ O aplicativo deve permitir:
 - gerar relatórios locais em PDF;
 - manter funcionamento offline com privacidade.
 
-## Aplicativo Flutter (Unidade II)
+## Aplicativo Flutter (v0.9.0)
 
-> **Atenção:** clone o projeto numa pasta sem acentos (ex.: `C:/dev/PlantaoLegal`); o Android não compila em caminhos como `projetoplantão`.
-
-O código está em [`app/`](./app/). Stack: **Dart + Flutter + Firebase (Authentication + Cloud Firestore)**, com **Riverpod** e **Clean Architecture**.
+O código do aplicativo está em [`app/`](./app/). Stack: **Dart + Flutter + Firebase (Authentication + Cloud Firestore)** com persistência **Offline-First** e sincronização via Wi-Fi.
 
 ```powershell
 cd app
 flutter pub get
-flutter run            # emulador/dispositivo Android
+flutter test           # 56 testes automatizados
 flutter run -d chrome  # prévia no navegador
-flutter test           # 20 testes automatizados
 ```
 
-### Telas (fiéis ao protótipo do Figma)
+Para executar no Android (7.0+ / `minSdk 24`), inicie um emulador ou conecte um dispositivo com depuração USB e rode `flutter run` dentro de `app/`.
 
-| Tela | O que faz |
-| --- | --- |
-| Login / Cadastro | E-mail e senha (Firebase Auth), recuperação de senha, profissão e vínculo inicial |
-| Resumo | Bateria Humana consolidada, horas da semana/mês, alertas de conflito, painel por vínculo, plantões da semana, previsão de exaustão |
-| Plantão | Novo/editar plantão em até 3 interações; duração calculada (19h→7h, vários dias); vínculo e tipo de atividade |
-| Mensal | Calendário do mês, bateria média, estatísticas e histórico por semana |
-| Exportar | Estatísticas mensais, PDF completo e CSV (Excel), compartilhamento no WhatsApp |
-| Vínculos | CRUD de contratos (instituição, carga, limite semanal, remuneração) |
+### Principais entregas da versão atual (`v0.9.0`)
 
-### Regras do aditivo implementadas
+- **Perfis separados (ADM, RH por hospital e Empregado):** conta padrão ADM para liberar hospitais (RH) e gerenciar acessos; isolamento de privacidade (LGPD) entre hospitais com exibição da Bateria Humana consolidada real.
+- **Múltiplos vínculos / contratos:** cadastro, edição, arquivamento e exclusão de contratos com carga horária, instituição, remuneração e limite semanal; visão consolidada e individual no dashboard.
+- **CRUD completo de plantões e escala recorrente:** cadastro rápido, edição, exclusão, repetição semanal por dias da semana, plantões multi-dia (até 72h), fusos horários IANA e horário de verão (DST).
+- **Conflitos e segurança de jornada:** bloqueio automático de sobreposição de horários e alertas de jornadas ilegais/inseguras (interjornada < 11h, > 12h/dia, > 60h/sem, 7 dias consecutivos).
+- **Notificações locais em background:** alerta diário recorrente às 20h quando a carga semanal ultrapassar 60h e lembrete no término dos plantões.
+- **Relatórios locais:** geração de PDF corporativo, compartilhamento direto (WhatsApp/apps) e exportação em CSV (Excel).
+- **Offline-First + fila resiliente Wi-Fi:** registros de plantões e contratos persistidos localmente com sincronização automática ao conectar no Wi-Fi e regras atualizadas em [`app/firestore.rules`](./app/firestore.rules).
 
-- N contratos por usuário; cada plantão pertence a um contrato; bateria soma todos em tempo real.
-- Bateria considera duração, plantões consecutivos, descanso entre jornadas (< 11h) e plantões noturnos; fica vermelha acima de 60h.
-- Detecção de sobreposição (bloqueia salvar), descanso insuficiente, jornada > 12h / > 24h, limite do vínculo e 7 dias sem folga.
-- Notificação local diária às 20h enquanto a semana passar de 60h; lembrete de fim de plantão.
-- Offline-first: tudo é salvo no aparelho; **fila de sincronização resiliente** (coalescência + backoff) envia ao Firestore **somente via Wi-Fi**.
-- Relatórios gerados localmente; cópia no aparelho **criptografada (AES-256-GCM)**; nunca enviados ao Firebase.
-- Datas guardadas como instantes UTC: cálculos corretos com horário de verão, fusos e plantões de vários dias.
-- Previsão de exaustão das próximas 2 semanas (escala futura + média histórica, curva logística).
+## Artefatos e planejamento
 
-### Firebase
+- [Modelagem, casos de uso, classes e mapeamento Firestore](./docs/modelagem-do-app.md)
+- [Escopo, EAP e planejamento de sprints](./docs/escopo-e-planejamento.md)
+- [Registro de uso de IA e bibliotecas](./docs/uso-de-ia.md)
 
-Projeto `app-plantao-legal` (já configurado em `app/lib/firebase_options.dart` e `app/android/app/google-services.json`). No Firebase Console é preciso:
-1. **Authentication → Sign-in method → E-mail/senha: ativar.**
-2. **Firestore Database: criar** e publicar as regras de [`app/firestore.rules`](./app/firestore.rules) (`firebase deploy --only firestore:rules`).
-
-## Artefatos técnicos (Unidade II)
-
-- [Casos de uso, diagrama de classes, modelagem Firestore, mapeamento Dart → Firestore, arquitetura e fluxo de navegação](./docs/modelagem-do-app.md)
-- [Diagrama de classes (Mermaid)](./docs/diagrama-classes.mmd)
-- [Escopo, EAP e sprints](./docs/escopo-e-planejamento.md)
-- [Registro de uso de IA](./docs/uso-de-ia.md)
-- [Slides da apresentação](https://claude.ai/artifact/CQyx2vJMRQsSHZryUqQURu) (privado: compartilhe pelo menu Share antes de divulgar)
 ## Principais funcionalidades
 
 O protótipo contempla as seguintes funcionalidades:
@@ -137,24 +117,18 @@ Tela Inicial
 
 - Larissa Andrade — Liderança no projeto, definição do problema, requisitos, documentação, slides e prototipação.
 - Matheus Costa — Apoio na definição e revisão das funcionalidades e suporte na prototipação, revisão da documentação.
-- Gabriel Ramalho — Apoio na estrutura dos requisitos funcionais e do CRUD
-- Genilson Dias — Apoio em requisitos não funcionais, privacidade, apoio nos requisitos referentes ao Github e apresentação do projeto.
-- Hunald Barreto — Revisão final
+- Gabriel Ramalho — Apoio na estrutura dos requisitos funcionais e do CRUD.
+- Genilson Dias — Apoio em requisitos não funcionais, privacidade, apoio nos requisitos referentes ao GitHub e apresentação do projeto.
+- Hunald Barreto — Revisão final.
 
 ### Unidade II
 
-- **Larissa Andrade** — Coordenação da Unidade II e reestruturação do aplicativo Flutter conforme o aditivo (com apoio de IA, documentado em `docs/uso-de-ia.md`):
-  - consolidação do repositório em `app/` e remoção da cópia duplicada;
-  - camada de domínio: contratos/vínculos, cálculo de carga com plantões que atravessam dias e horário de verão, Bateria Humana, detecção de conflitos, previsão de exaustão e estatísticas mensais;
-  - camada de dados: persistência offline-first, fila de sincronização via Wi-Fi, Firebase Auth/Firestore, relatórios PDF/CSV com cópia criptografada e notificações locais;
-  - telas de login, cadastro, resumo, novo plantão, mensal, exportação e vínculos, seguindo o protótipo do Figma;
-  - 20 testes automatizados; regras do Firestore; ajustes de build Android (memória do Gradle, AGP 9.1.1, Gradle 9.5.0);
-  - documentação técnica (casos de uso, diagrama de classes, modelagem Firestore, fluxo de navegação, escopo/EAP/sprints, uso de IA) e slides da apresentação.
-  - Evidência: commits de 29–30/11/2026 na conta `larissaandrade1560`.
-- Genilson Dias — Primeira versão do app Flutter da Unidade II e configuração do projeto Firebase (`app-plantao-legal`) — commits de 27/11/2026.
-- Matheus Costa — [descrever a participação na Unidade II]
-- Gabriel Ramalho — [descrever a participação na Unidade II]
-- Hunald Barreto — [descrever a participação na Unidade II]
+- **Matheus Costa** — Evolução completa do aplicativo Flutter (`v0.7.0` a `v0.9.0`): interface Figma em modo escuro, perfis ADM / RH por hospital (isolamento LGPD) e Empregado, múltiplos contratos/vínculos, CRUD de plantões com escala recorrente, bloqueio de conflitos e alertas de jornada, relatórios PDF/CSV com compartilhamento WhatsApp, notificações locais 20h (> 60h) e background Android, datas complexas/DST/multi-dia, fila de sincronização Offline-First (Wi-Fi), regras `firestore.rules` e 56 testes automatizados.
+- Genilson Dias — Base inicial do aplicativo Flutter da Unidade II e configuração do Firebase (`app-plantao-legal`).
+- Larissa Andrade — Documentação técnica, protótipo e coordenação das entregas da Unidade II.
+- Gabriel Ramalho — Diagrama de classes e apoio na modelagem.
+- Hunald Barreto — Revisão e apoio na validação do projeto.
+
 ## Estrutura do repositório
 
 ```text
@@ -164,19 +138,12 @@ PlantaoLegal/
 ├── CHANGELOG.md
 ├── app/
 │   ├── lib/
-│   │   ├── main.dart, app.dart        # inicialização (Firebase, Riverpod) e AuthGate
-│   │   ├── core/                      # tema, utilitários de data (DST), criptografia
-│   │   ├── domain/                    # entidades, regras (bateria, conflitos, previsão), interfaces
-│   │   ├── data/                      # armazenamento local, fila de sync, Firebase, PDF/CSV, notificações
-│   │   └── presentation/              # providers Riverpod, telas e widgets
-│   ├── test/                          # testes de domínio, dados e widgets
-│   ├── firestore.rules
+│   ├── test/
 │   └── pubspec.yaml
 │
 └── docs/
     ├── escopo-e-planejamento.md
     ├── modelagem-do-app.md
-    ├── diagrama-classes.mmd
     ├── uso-de-ia.md
     ├── benchmark.md
     ├── estudo-de-caso.md
