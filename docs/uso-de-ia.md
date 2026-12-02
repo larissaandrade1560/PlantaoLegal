@@ -11,7 +11,7 @@ Declaração formal (Portaria CNPq nº 2.664/2026): [`declaracao-uso-ia.md`](./d
 Ferramentas usadas por Larissa Andrade: Claude (Anthropic), pelo Claude Code
 e pelo claude.ai, na reestruturação de 29–30/11/2026 e na documentação.
 Ferramentas usadas por Matheus Costa nos commits de 01/12/2026 (app atual,
-versões 0.7.0 a 0.9.0): *a declarar por Matheus Costa*.
+versões 0.7.0 a 0.9.0): Google Antigravity. Genilson Dias usou o GitHub Copilot na primeira versão do app (27/11/2026).
 
 > **Nota:** as seções 1 e 2 descrevem a reestruturação com Riverpod e
 > Clean Architecture (commits de 29/11). Esse código foi substituído no

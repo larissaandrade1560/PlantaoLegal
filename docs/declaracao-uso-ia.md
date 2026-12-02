@@ -16,8 +16,8 @@ autoria e pelo conteúdo final.
 | Larissa Andrade | Claude (Anthropic), pelo claude.ai — modelo Claude Opus | Documentação técnica (29–30/11 e 02/12/2026) | Organizar e revisar a redação de README, CHANGELOG, modelagem, escopo/EAP e registro de uso de IA |
 | Larissa Andrade | Claude (Anthropic), pelo claude.ai — modelo Claude Opus | Slides da apresentação (30/11 e 02/12/2026) | Estruturar o roteiro e o layout dos slides a partir do código e dos documentos do grupo |
 | Larissa Andrade | Claude Code — modelo Claude Opus 5.5 | Verificação final (02/12/2026) | Executar `flutter analyze` e `flutter test` e conferir se a documentação descreve o código entregue |
-| Genilson Dias | *a declarar por Genilson Dias* | Primeira versão do app Flutter (Unidade II, 27/11/2026) | *a declarar por Genilson Dias* |
-| Matheus Costa | *a declarar por Matheus Costa* | Evolução do app (`v0.7.0` a `v0.9.0`, commits de 01/12/2026) | *a declarar por Matheus Costa* |
+| Genilson Dias | GitHub Copilot (GitHub/Microsoft) — versão/modelo a confirmar pelo integrante | Primeira versão do app Flutter (Unidade II, 27/11/2026) | Apoio na escrita do código da base inicial do app e da integração com o Firebase |
+| Matheus Costa | Google Antigravity — modelo a confirmar pelo integrante | Evolução do app (`v0.7.0` a `v0.9.0`, commits de 01/12/2026) | Apoio na implementação das telas e serviços do app (perfis ADM/RH, contratos, plantões, notificações, PDF/CSV, fila offline), nos testes automatizados e no CHANGELOG |
 | Gabriel Ramalho | *a declarar por Gabriel Ramalho (ou "não utilizou")* | Diagrama de classes e modelagem | — |
 | Hunald Barreto | *a declarar por Hunald Barreto (ou "não utilizou")* | Revisão e validação | — |
 
