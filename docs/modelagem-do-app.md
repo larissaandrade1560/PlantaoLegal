@@ -135,4 +135,4 @@ Login
             └── RH: Equipe e arquivamento de plantões
 ```
 
-A edição de registros e alertas locais agendados ainda não estão implementados. A cópia local de demonstração não é criptografada e não deve conter dados reais de jornada ou de funcionários.
+A cópia local de demonstração não é criptografada e não deve conter dados reais de jornada ou de funcionários.

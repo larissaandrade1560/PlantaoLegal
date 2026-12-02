@@ -56,6 +56,8 @@ Para executar no Android (7.0+ / `minSdk 24`), inicie um emulador ou conecte um 
 - [Modelagem, casos de uso, classes e mapeamento Firestore](./docs/modelagem-do-app.md)
 - [Escopo, EAP e planejamento de sprints](./docs/escopo-e-planejamento.md)
 - [Registro de uso de IA e bibliotecas](./docs/uso-de-ia.md)
+- [Declaração de uso de IA generativa (Portaria CNPq nº 2.664/2026)](./docs/declaracao-uso-ia.md)
+- [Slides da apresentação da Unidade II](https://claude.ai/artifact/R1ytZiMDh7cNzi4tVsdzHy)
 
 ## Principais funcionalidades
 
@@ -125,7 +127,14 @@ Tela Inicial
 
 - **Matheus Costa** — Evolução completa do aplicativo Flutter (`v0.7.0` a `v0.9.0`): interface Figma em modo escuro, perfis ADM / RH por hospital (isolamento LGPD) e Empregado, múltiplos contratos/vínculos, CRUD de plantões com escala recorrente, bloqueio de conflitos e alertas de jornada, relatórios PDF/CSV com compartilhamento WhatsApp, notificações locais 20h (> 60h) e background Android, datas complexas/DST/multi-dia, fila de sincronização Offline-First (Wi-Fi), regras `firestore.rules` e 56 testes automatizados.
 - Genilson Dias — Base inicial do aplicativo Flutter da Unidade II e configuração do Firebase (`app-plantao-legal`).
-- Larissa Andrade — Documentação técnica, protótipo e coordenação das entregas da Unidade II.
+- **Larissa Andrade** — Coordenação da Unidade II, reestruturação do aplicativo conforme o aditivo e documentação (com apoio de IA, declarado em `docs/declaracao-uso-ia.md`):
+  - consolidação do repositório em `app/` e remoção da cópia duplicada;
+  - camada de domínio: contratos/vínculos, cálculo de carga com plantões que atravessam dias e horário de verão, Bateria Humana, detecção de conflitos, previsão de exaustão e estatísticas mensais;
+  - camada de dados: persistência offline-first, fila de sincronização via Wi-Fi, Firebase Auth/Firestore, relatórios PDF/CSV com cópia criptografada e notificações locais;
+  - telas com Riverpod (login, cadastro, resumo, novo plantão, mensal, exportação e vínculos), 20 testes automatizados, regras do Firestore e ajustes de build Android (AGP 9.1.1, Gradle 9.5.0);
+  - documentação técnica (casos de uso, diagrama de classes, modelagem Firestore, escopo/EAP/sprints, uso de IA), declaração de uso de IA e slides da apresentação.
+  - Evidência: commits `8a03995`, `1bf96cd`, `437a822`, `75c2568`, `6f04269`, `278328c`, `13d4011`, `ac9e562` e `608e087` (29–30/11/2026) na conta `larissaandrade1560`.
+  - Nota: esse código foi substituído pela reescrita do commit `47f9d65` (01/12/2026) e permanece no histórico do Git.
 - Gabriel Ramalho — Diagrama de classes e apoio na modelagem.
 - Hunald Barreto — Revisão e apoio na validação do projeto.
 
@@ -145,6 +154,7 @@ PlantaoLegal/
     ├── escopo-e-planejamento.md
     ├── modelagem-do-app.md
     ├── uso-de-ia.md
+    ├── declaracao-uso-ia.md
     ├── benchmark.md
     ├── estudo-de-caso.md
     ├── personas.md

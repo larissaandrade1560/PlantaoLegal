@@ -1,4 +1,25 @@
 # Changelog
+## [0.9.1] - Declaração de uso de IA, participação individual e slides (somente documentação)
+
+### Adicionado
+
+- [`docs/declaracao-uso-ia.md`](docs/declaracao-uso-ia.md): declaração de uso de IA generativa no formato da Portaria CNPq nº 2.664/2026 (ferramenta e versão, etapa e finalidade por integrante).
+- Links da declaração e dos slides da Unidade II no README.
+
+### Corrigido
+
+- `docs/uso-de-ia.md`: restaurado o registro detalhado (prompts e 12 erros da IA com correções) e atualizada a lista de bibliotecas conforme o `pubspec.yaml` atual.
+- README: restaurada a participação individual de Larissa Andrade na Unidade II, com os commits como evidência.
+- `docs/modelagem-do-app.md`: removida a frase que dizia que edição de registros e alertas agendados não estavam implementados.
+
+### Registro
+
+A reescrita de 01/12/2026 (commit `47f9d65`) substituiu a reestruturação de 29/11, e com ela saíram itens que o aditivo exige: gerência de estado com Riverpod, separação em camadas (Clean Architecture), criptografia dos relatórios locais e previsão de exaustão para as próximas 2 semanas. O código anterior continua no histórico do Git.
+
+### Verificação
+
+- Executado em 02/12/2026 com Flutter 3.50.1 (stable): `flutter analyze` sem erros nem avisos (7 infos de depreciação do `material.dart`, introduzida no Flutter 3.47) e `flutter test` com **56/56** testes aprovados.
+
 ## [0.9.0] - Compartilhamento de PDF, notificações diárias (>60h), datas complexas/DST e fila resiliente Offline-First
 
 ### Adicionado
