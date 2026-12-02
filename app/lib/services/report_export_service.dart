@@ -80,7 +80,17 @@ Future<Uint8List> buildMonthlyReportPdf({
   final totalHours = items.fold(0.0, (sum, item) => sum + item.effectiveHours);
   final days = _daysInMonth(month.year, month.month);
   final avgWeekly = totalHours / (days / 7);
-  final battery = calculateHumanBatterySnapshot(avgWeekly);
+  final reportEmployees = items.map((item) => item.employeeId).toSet();
+  final battery = calculateHumanBatterySnapshot(
+    avgWeekly,
+    fatigue: reportEmployees.length <= 1
+        ? calculateMonthlyAverageWeeklyFatigue(
+            records: allRecords,
+            month: month,
+            employeeId: reportEmployees.isEmpty ? null : reportEmployees.first,
+          )
+        : FatigueBreakdown.empty,
+  );
   final weeksOver = _weeksOverLimit(items);
 
   final activeContracts = contracts.where((c) => c.active).toList();
@@ -702,7 +712,17 @@ String buildMonthlyReportCsv({
   final totalHours = items.fold(0.0, (sum, item) => sum + item.effectiveHours);
   final days = _daysInMonth(month.year, month.month);
   final avgWeekly = totalHours / (days / 7);
-  final battery = calculateHumanBatterySnapshot(avgWeekly);
+  final reportEmployees = items.map((item) => item.employeeId).toSet();
+  final battery = calculateHumanBatterySnapshot(
+    avgWeekly,
+    fatigue: reportEmployees.length <= 1
+        ? calculateMonthlyAverageWeeklyFatigue(
+            records: allRecords,
+            month: month,
+            employeeId: reportEmployees.isEmpty ? null : reportEmployees.first,
+          )
+        : FatigueBreakdown.empty,
+  );
   final weeksOver = _weeksOverLimit(items);
   final monthTitle = _capitalizeLabel(
     DateFormat('MMMM yyyy', 'pt_BR').format(month),

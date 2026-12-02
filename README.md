@@ -41,7 +41,9 @@ flutter run -d chrome  # prévia no navegador
 
 Para executar no Android (7.0+ / `minSdk 24`), inicie um emulador ou conecte um dispositivo com depuração USB e rode `flutter run` dentro de `app/`.
 
-### Principais entregas da versão atual (`v0.9.0`)
+### Principais entregas da versão atual (`v0.10.0`)
+
+- **Bateria Humana multifator:** o percentual considera horas da semana, plantões noturnos, descanso entre jornadas (< 11h), dias consecutivos e plantões acima de 12h ([`fatigue_calculator.dart`](./app/lib/services/fatigue_calculator.dart)); 100% = descansado, 20% = exausto, vermelho acima de 60h.
 
 - **Perfis separados (ADM, RH por hospital e Empregado):** conta padrão ADM para liberar hospitais (RH) e gerenciar acessos; isolamento de privacidade (LGPD) entre hospitais com exibição da Bateria Humana consolidada real.
 - **Múltiplos vínculos / contratos:** cadastro, edição, arquivamento e exclusão de contratos com carga horária, instituição, remuneração e limite semanal; visão consolidada e individual no dashboard.
@@ -135,6 +137,7 @@ Tela Inicial
   - documentação técnica (casos de uso, diagrama de classes, modelagem Firestore, escopo/EAP/sprints, uso de IA), declaração de uso de IA e slides da apresentação.
   - Evidência: commits `8a03995`, `1bf96cd`, `437a822`, `75c2568`, `6f04269`, `278328c`, `13d4011`, `ac9e562` e `608e087` (29–30/11/2026) na conta `larissaandrade1560`.
   - Nota: esse código foi substituído pela reescrita do commit `47f9d65` (01/12/2026) e permanece no histórico do Git.
+  - Versão `v0.10.0` (02/12/2026) sobre o código atual: Bateria Humana multifator (noturno, descanso entre jornadas, dias consecutivos e plantões longos), interface em português nos seletores de data/hora, 4 testes novos (total 60), teste do app rodando e slides com as telas reais.
 - Gabriel Ramalho — Diagrama de classes e apoio na modelagem.
 - Hunald Barreto — Revisão e apoio na validação do projeto.
 

@@ -69,6 +69,7 @@ Conferidas com `app/pubspec.yaml` em 02/12/2026.
 | `flutter_local_notifications`, `timezone` | Alerta diário às 20h acima de 60h, lembrete de fim de plantão, fusos e horário de verão |
 | `pdf`, `printing` | Geração do PDF local e compartilhamento (WhatsApp) |
 | `intl` | Datas, horas e moeda em português |
+| `flutter_localizations` | Tradução dos componentes do Flutter (seletores de data e hora) para português |
 
 Não estão no código atual: `flutter_riverpod` (gerência de estado exigida
 pelo aditivo), `cryptography` e `flutter_secure_storage` (criptografia dos

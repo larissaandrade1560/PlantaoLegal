@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/plantao.dart';
+import 'fatigue_calculator.dart';
+
+export 'fatigue_calculator.dart';
 
 const double weeklySafeLimitHours = 60;
 const Color batteryBackgroundColor = Color(0xFF0B0F14);
@@ -17,6 +20,7 @@ class HumanBatterySnapshot {
     required this.color,
     required this.isOverloaded,
     this.contractCount = 0,
+    this.fatigue = FatigueBreakdown.empty,
   });
 
   final int percent;
@@ -26,6 +30,12 @@ class HumanBatterySnapshot {
   final Color color;
   final bool isOverloaded;
   final int contractCount;
+
+  /// Desgaste extra (noturno, descanso curto, dias seguidos, plantão longo).
+  final FatigueBreakdown fatigue;
+
+  /// Carga equivalente usada no percentual: horas + desgaste extra.
+  double get fatigueLoadHours => weeklyHours + fatigue.totalPenaltyHours;
 
   double get remainingHours =>
       (weeklyLimitHours - weeklyHours).clamp(0, weeklyLimitHours).toDouble();
@@ -49,22 +59,26 @@ String formatCompactHours(double hours) {
 
 /// Cálculo consolidado da Bateria Humana (referência NR-17 / OMS: 60h semanais).
 ///
-/// Ponto único preparado para integrar a fórmula avançada de fadiga do Junior
-/// (duração do plantão, plantões consecutivos, horas de descanso e noturnos)
-/// sem precisar alterar as telas do Empregado ou do RH.
+/// A bateria não depende apenas das horas: o percentual usa a carga
+/// equivalente = horas trabalhadas + desgaste extra ([fatigue]), que soma
+/// horas noturnas, descanso entre jornadas abaixo de 11h, dias consecutivos
+/// e plantões acima de 12h (ver `fatigue_calculator.dart`).
+/// 100% = descansado; 20% = exausto (limite seguro atingido).
 HumanBatterySnapshot calculateHumanBatterySnapshot(
   double weeklyHours, {
   double weeklyLimitHours = weeklySafeLimitHours,
   int contractCount = 0,
+  FatigueBreakdown fatigue = FatigueBreakdown.empty,
 }) {
   final safeLimit = weeklyLimitHours <= 0
       ? weeklySafeLimitHours
       : weeklyLimitHours;
-  final rawPercent = weeklyHours <= safeLimit
-      ? 100 - (weeklyHours / safeLimit * 80)
-      : 20 - (((weeklyHours - safeLimit) / 20) * 15);
+  final load = weeklyHours + fatigue.totalPenaltyHours;
+  final rawPercent = load <= safeLimit
+      ? 100 - (load / safeLimit * 80)
+      : 20 - (((load - safeLimit) / 20) * 15);
   final percent = rawPercent.round().clamp(5, 100);
-  final isOverloaded = weeklyHours > safeLimit;
+  final isOverloaded = weeklyHours > safeLimit || load > safeLimit;
 
   if (isOverloaded) {
     return HumanBatterySnapshot(
@@ -75,9 +89,10 @@ HumanBatterySnapshot calculateHumanBatterySnapshot(
       color: batteryRedColor,
       isOverloaded: true,
       contractCount: contractCount,
+      fatigue: fatigue,
     );
   }
-  if (weeklyHours >= safeLimit * 0.5) {
+  if (load >= safeLimit * 0.5) {
     return HumanBatterySnapshot(
       percent: percent,
       weeklyHours: weeklyHours,
@@ -86,6 +101,7 @@ HumanBatterySnapshot calculateHumanBatterySnapshot(
       color: batteryAmberColor,
       isOverloaded: false,
       contractCount: contractCount,
+      fatigue: fatigue,
     );
   }
   return HumanBatterySnapshot(
@@ -96,11 +112,12 @@ HumanBatterySnapshot calculateHumanBatterySnapshot(
     color: batteryBlueColor,
     isOverloaded: false,
     contractCount: contractCount,
+    fatigue: fatigue,
   );
 }
 
 /// Consolida todos os plantões da semana de um empregado somando as horas de
-/// TODOS os seus contratos em tempo real.
+/// TODOS os seus contratos em tempo real, com o desgaste extra da semana.
 HumanBatterySnapshot calculateEmployeeWeeklyBattery({
   required String employeeId,
   required List<Plantao> records,
@@ -129,6 +146,11 @@ HumanBatterySnapshot calculateEmployeeWeeklyBattery({
     totalHours,
     weeklyLimitHours: weeklyLimitHours,
     contractCount: contractIds.length,
+    fatigue: calculateWeeklyFatigue(
+      records: records,
+      referenceDate: referenceDate,
+      employeeId: employeeId,
+    ),
   );
 }
 
@@ -268,9 +290,7 @@ class EmployeeBatteryBadge extends StatelessWidget {
           decoration: BoxDecoration(
             color: snapshot.color.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: snapshot.color.withValues(alpha: 0.45),
-            ),
+            border: Border.all(color: snapshot.color.withValues(alpha: 0.45)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

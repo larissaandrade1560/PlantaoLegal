@@ -1,4 +1,28 @@
 # Changelog
+## [0.10.0] - Bateria Humana multifator e interface em português
+
+### Adicionado
+
+- **Bateria Humana que não depende só das horas** (aditivo da Unidade II): novo [fatigue_calculator.dart](app/lib/services/fatigue_calculator.dart). O percentual passa a usar a carga equivalente = horas da semana + desgaste extra:
+  - plantões noturnos: +0,5h por hora entre 22h e 5h (CLT art. 73);
+  - descanso entre jornadas: + as horas que faltaram para 11h (CLT art. 66);
+  - plantões consecutivos: +4h por dia a partir do 6º dia seguido (CLT art. 67);
+  - duração do plantão: +0,5h por hora acima de 12h.
+- Linha "Desgaste extra" no card da bateria do Resumo, explicando quanto cada fator pesou.
+- O desgaste extra entra também na bateria média da visualização mensal e no status da bateria do PDF e do CSV.
+- 4 testes automatizados novos em [fatigue_test.dart](app/test/fatigue_test.dart) (total **60/60**).
+
+### Corrigido
+
+- Seletores de data e hora em português (`flutter_localizations`, locale `pt_BR`); antes apareciam "Select time", "Cancel" e "OK".
+- A bateria do mês na aba Mensal agora diz que é a "média semanal do mês", para não ser confundida com a bateria da semana atual do Resumo.
+- Mensagem "Excedeu 0h do limite" não aparece mais quando o risco vem do desgaste extra e não das horas.
+
+### Verificação
+
+- Executado em 02/12/2026 com Flutter 3.50.1: `flutter test` **60/60** aprovados; `flutter analyze` sem erros (8 infos de depreciação do `material.dart`, introduzida no Flutter 3.47).
+- Testado rodando (versão web): cadastro, login, plantão 19h→7h (12h, 7h noturnas), alerta de jornada sem intervalo e calendário mensal.
+
 ## [0.9.1] - Declaração de uso de IA, participação individual e slides (somente documentação)
 
 ### Adicionado

@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
@@ -55,6 +56,28 @@ const _redBorderColor = Color(0xFF5C2328);
 const double _weeklySafeLimitHours = weeklySafeLimitHours;
 
 String _formatCompactHours(double hours) => formatCompactHours(hours);
+
+/// Explica por que a bateria caiu além das horas (aditivo: noturno,
+/// descanso entre jornadas, dias consecutivos e duração do plantão).
+String _fatigueSummary(FatigueBreakdown fatigue) {
+  final parts = <String>[];
+  if (fatigue.nightPenalty > 0) {
+    parts.add('noturno +${formatCompactHours(fatigue.nightPenalty)}');
+  }
+  if (fatigue.shortRestPenalty > 0) {
+    parts.add('descanso < 11h +${formatCompactHours(fatigue.shortRestPenalty)}');
+  }
+  if (fatigue.consecutivePenalty > 0) {
+    parts.add(
+      '${fatigue.maxConsecutiveDays} dias seguidos '
+      '+${formatCompactHours(fatigue.consecutivePenalty)}',
+    );
+  }
+  if (fatigue.longShiftPenalty > 0) {
+    parts.add('plantão > 12h +${formatCompactHours(fatigue.longShiftPenalty)}');
+  }
+  return 'Desgaste extra: ${parts.join(' • ')}';
+}
 
 String _formatHoursAndMinutes(double hours) {
   final totalMinutes = (hours * 60).round();
@@ -122,6 +145,9 @@ class PlantaoLegalApp extends StatelessWidget {
     return MaterialApp(
       title: 'Plantão Legal',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
@@ -1978,7 +2004,12 @@ class _MainPageState extends State<MainPage> {
     final isAdmin = profile?.isAdmin ?? false;
     final isRh = profile?.isRh ?? false;
     final isPersonal = profile?.isPersonal ?? false;
-    final battery = calculateHumanBatterySnapshot(_weeklyHours);
+    final battery = calculateHumanBatterySnapshot(
+      _weeklyHours,
+      fatigue: isPersonal
+          ? calculateWeeklyFatigue(records: _records)
+          : FatigueBreakdown.empty,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -3125,6 +3156,10 @@ class _SummaryPageState extends State<SummaryPage> {
     final battery = calculateHumanBatterySnapshot(
       widget.weeklyHours,
       contractCount: activeContracts.length,
+      fatigue: calculateWeeklyFatigue(
+        records: widget.records,
+        employeeId: resolvedEmployeeId,
+      ),
     );
     final scopedRecords = selectedContract == null
         ? widget.records
@@ -3269,8 +3304,10 @@ class _SummaryPageState extends State<SummaryPage> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      battery.isOverloaded
+                      battery.exceededHours > 0
                           ? 'Excedeu ${_formatCompactHours(battery.exceededHours)} do limite seguro!'
+                          : battery.isOverloaded
+                          ? 'Desgaste equivalente acima do limite seguro!'
                           : 'Restam ${_formatCompactHours(battery.remainingHours)} esta semana',
                       style: TextStyle(
                         color: battery.isOverloaded ? _redColor : _mutedColor,
@@ -3280,6 +3317,18 @@ class _SummaryPageState extends State<SummaryPage> {
                             : FontWeight.w500,
                       ),
                     ),
+                    if (battery.fatigue.totalPenaltyHours > 0) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        _fatigueSummary(battery.fatigue),
+                        key: const Key('battery-fatigue-summary'),
+                        style: const TextStyle(
+                          color: _amberColor,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                     if (battery.isOverloaded ||
                         widget.dailyOverloadAlertActive) ...[
                       const SizedBox(height: 6),
@@ -5496,7 +5545,16 @@ class _MonthlyPageState extends State<MonthlyPage> {
     final total = items.fold(0.0, (hours, item) => hours + item.effectiveHours);
     final daysInMonth = DateUtils.getDaysInMonth(_month.year, _month.month);
     final avgWeeklyHours = total / (daysInMonth / 7);
-    final monthBattery = calculateHumanBatterySnapshot(avgWeeklyHours);
+    final monthBattery = calculateHumanBatterySnapshot(
+      avgWeeklyHours,
+      fatigue: widget.isRh && selectedEmployeeId == null
+          ? FatigueBreakdown.empty
+          : calculateMonthlyAverageWeeklyFatigue(
+              records: widget.records,
+              month: _month,
+              employeeId: widget.isRh ? selectedEmployeeId : null,
+            ),
+    );
 
     final unlinkedHours = items
         .where((item) => item.employeeId == null)
@@ -5598,7 +5656,7 @@ class _MonthlyPageState extends State<MonthlyPage> {
                             ),
                           ),
                           const Text(
-                            'média estimada do mês',
+                            'média semanal do mês (a tela Resumo mostra a semana atual)',
                             style: TextStyle(color: _mutedColor, fontSize: 10),
                           ),
                         ],
