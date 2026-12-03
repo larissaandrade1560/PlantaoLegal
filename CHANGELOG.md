@@ -1,4 +1,22 @@
 # Changelog
+## [0.11.0] - Previsão de exaustão, relatórios cifrados, Riverpod e camadas de domínio/dados
+
+### Adicionado
+
+- **Previsão de exaustão para as próximas 2 semanas** (aditivo): caso de uso [forecast_exhaustion.dart](app/lib/domain/usecases/forecast_exhaustion.dart). Para cada janela de 7 dias a partir de hoje, soma as horas da escala já cadastrada e o desgaste extra (mesmo cálculo da Bateria Humana), acrescenta 80% do que falta para chegar à carga média das últimas 4 semanas e converte a carga projetada em probabilidade de passar de 60h (curva logística: 60h = 50%, 70h ≈ 88%). Card "Previsão de exaustão · 2 semanas" no Resumo, com risco baixo, moderado ou alto.
+- **Criptografia dos relatórios locais** (aditivo): [aes_report_vault.dart](app/lib/data/aes_report_vault.dart). Toda vez que um PDF ou CSV é gerado, compartilhado ou exportado, uma cópia é guardada no aparelho cifrada com **AES-256-GCM** (nonce aleatório por relatório, MAC contra adulteração). A chave fica no armazenamento seguro do sistema (`flutter_secure_storage`: Android Keystore). Guarda os 12 relatórios mais recentes.
+- **Riverpod** (`flutter_riverpod`): `ProviderScope` na raiz do app e providers em [app_providers.dart](app/lib/presentation/providers/app_providers.dart) para a previsão (recalculada quando os plantões mudam), o relógio, o cofre de relatórios e a chave. O card de previsão é um `ConsumerWidget`.
+- **Camadas de Clean Architecture para os módulos novos**: `lib/domain/` (entidades, caso de uso e contrato `ReportVault`), `lib/data/` (implementação AES) e `lib/presentation/` (providers e widget).
+- 7 testes automatizados novos em [forecast_and_vault_test.dart](app/test/forecast_and_vault_test.dart) (total **67/67**).
+
+### Limitações
+
+- As telas antigas (`main.dart`) continuam com `setState`; a migração para Riverpod e para as camadas foi feita nos módulos novos (previsão e relatórios cifrados), não no app inteiro.
+
+### Verificação
+
+- `flutter test`: **67/67** aprovados; `flutter analyze`: sem erros (apenas infos de depreciação do `material.dart`).
+
 ## [0.10.0] - Bateria Humana multifator e interface em português
 
 ### Adicionado

@@ -70,10 +70,12 @@ Conferidas com `app/pubspec.yaml` em 02/12/2026.
 | `pdf`, `printing` | Geração do PDF local e compartilhamento (WhatsApp) |
 | `intl` | Datas, horas e moeda em português |
 | `flutter_localizations` | Tradução dos componentes do Flutter (seletores de data e hora) para português |
+| `flutter_riverpod` | Gerência de estado exigida pelo aditivo (Riverpod ou Bloc). Usado nos módulos novos (previsão de exaustão e relatórios cifrados) por permitir injeção de dependências e override nos testes |
+| `cryptography` | AES-256-GCM puro em Dart (funciona no Android e na web) para cifrar os relatórios locais |
+| `flutter_secure_storage` | Guarda a chave AES no Android Keystore |
 
-Não estão no código atual: `flutter_riverpod` (gerência de estado exigida
-pelo aditivo), `cryptography` e `flutter_secure_storage` (criptografia dos
-relatórios locais). A gerência de estado atual usa `setState`.
+As telas antigas (`main.dart`) ainda usam `setState`; a migração para Riverpod
+foi feita nos módulos novos.
 
 ## 4. Limitações conhecidas (revisão humana)
 
@@ -82,8 +84,9 @@ relatórios locais). A gerência de estado atual usa `setState`.
 - O login real depende de o método **E-mail/senha** estar ativado no
   Firebase Console do projeto `app-plantao-legal` e de as regras
   `app/firestore.rules` estarem publicadas.
-- `shared_preferences` não é criptografado, e o código atual não cifra os
-  relatórios locais. Em produção, recomenda-se `sqflite_sqlcipher` ou Hive
-  com criptografia.
+- `shared_preferences` não é criptografado para os registros de plantão;
+  os **relatórios** guardados no aparelho são cifrados (AES-256-GCM). Em
+  produção, recomenda-se `sqflite_sqlcipher` ou Hive com criptografia também
+  para os plantões.
 - A "Bateria Humana" é um indicador informativo, não substitui avaliação
   médica.

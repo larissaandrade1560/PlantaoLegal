@@ -41,7 +41,11 @@ flutter run -d chrome  # prévia no navegador
 
 Para executar no Android (7.0+ / `minSdk 24`), inicie um emulador ou conecte um dispositivo com depuração USB e rode `flutter run` dentro de `app/`.
 
-### Principais entregas da versão atual (`v0.10.0`)
+### Principais entregas da versão atual (`v0.11.0`)
+
+- **Previsão de exaustão (2 semanas):** pela escala futura cadastrada e pela média das últimas 4 semanas, estima a probabilidade de passar de 60h em cada uma das próximas duas semanas ([`forecast_exhaustion.dart`](./app/lib/domain/usecases/forecast_exhaustion.dart)).
+- **Relatórios locais cifrados:** cópia de cada PDF/CSV guardada com AES-256-GCM, chave no Android Keystore ([`aes_report_vault.dart`](./app/lib/data/aes_report_vault.dart)).
+- **Riverpod e camadas `domain/`, `data/` e `presentation/`** nos módulos novos (as telas antigas ainda usam `setState`).
 
 - **Bateria Humana multifator:** o percentual considera horas da semana, plantões noturnos, descanso entre jornadas (< 11h), dias consecutivos e plantões acima de 12h ([`fatigue_calculator.dart`](./app/lib/services/fatigue_calculator.dart)); 100% = descansado, 20% = exausto, vermelho acima de 60h.
 
@@ -137,7 +141,7 @@ Tela Inicial
   - documentação técnica (casos de uso, diagrama de classes, modelagem Firestore, escopo/EAP/sprints, uso de IA), declaração de uso de IA e slides da apresentação.
   - Evidência: commits `8a03995`, `1bf96cd`, `437a822`, `75c2568`, `6f04269`, `278328c`, `13d4011`, `ac9e562` e `608e087` (29–30/11/2026) na conta `larissaandrade1560`.
   - Nota: esse código foi substituído pela reescrita do commit `47f9d65` (01/12/2026) e permanece no histórico do Git.
-  - Versão `v0.10.0` (02/12/2026) sobre o código atual: Bateria Humana multifator (noturno, descanso entre jornadas, dias consecutivos e plantões longos), interface em português nos seletores de data/hora, 4 testes novos (total 60), teste do app rodando e slides com as telas reais.
+  - Versões `v0.10.0` e `v0.11.0` (02/12/2026) sobre o código atual: Bateria Humana multifator, interface em português nos seletores de data/hora, previsão de exaustão para 2 semanas, relatórios locais cifrados (AES-256-GCM), Riverpod e camadas domain/data/presentation nos módulos novos, 11 testes novos (total 67), teste do app rodando e slides com as telas reais.
 - Gabriel Ramalho — Diagrama de classes e apoio na modelagem.
 - Hunald Barreto — Revisão e apoio na validação do projeto.
 

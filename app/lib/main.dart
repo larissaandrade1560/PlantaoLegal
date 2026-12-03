@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert' show utf8;
 import 'dart:ui' as ui;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -8,6 +9,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
@@ -22,6 +24,8 @@ import 'screens/account_page.dart';
 import 'screens/contracts_page.dart';
 import 'screens/employee_management_page.dart';
 import 'screens/profile_access_page.dart';
+import 'presentation/providers/app_providers.dart';
+import 'presentation/widgets/exhaustion_forecast_card.dart';
 import 'services/battery_service.dart';
 import 'services/contract_repository.dart';
 import 'services/csv_exporter.dart';
@@ -65,7 +69,9 @@ String _fatigueSummary(FatigueBreakdown fatigue) {
     parts.add('noturno +${formatCompactHours(fatigue.nightPenalty)}');
   }
   if (fatigue.shortRestPenalty > 0) {
-    parts.add('descanso < 11h +${formatCompactHours(fatigue.shortRestPenalty)}');
+    parts.add(
+      'descanso < 11h +${formatCompactHours(fatigue.shortRestPenalty)}',
+    );
   }
   if (fatigue.consecutivePenalty > 0) {
     parts.add(
@@ -127,7 +133,11 @@ Future<void> main() async {
   } catch (error) {
     debugPrint('Falha ao inicializar Firebase: $error');
   }
-  runApp(PlantaoLegalApp(auth: auth, firestore: firestore));
+  runApp(
+    ProviderScope(
+      child: PlantaoLegalApp(auth: auth, firestore: firestore),
+    ),
+  );
 }
 
 class PlantaoLegalApp extends StatelessWidget {
@@ -349,8 +359,7 @@ class _LoginPageState extends State<LoginPage> {
                       }
                       if (widget.auth == null) {
                         setDialogState(() {
-                          dialogError =
-                              'Recuperação indisponível: o Firebase não foi inicializado.';
+                          dialogError = 'Recuperação indisponível: o Firebase não foi inicializado.';
                         });
                         return;
                       }
@@ -374,9 +383,7 @@ class _LoginPageState extends State<LoginPage> {
                       } on FirebaseAuthException catch (e) {
                         setDialogState(() {
                           sending = false;
-                          dialogError =
-                              e.message ??
-                              'Não foi possível enviar o e-mail de redefinição.';
+                          dialogError = e.message ?? 'Não foi possível enviar o e-mail de redefinição.';
                         });
                       }
                     },
@@ -653,8 +660,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (widget.auth == null) {
       setState(() {
-        _error =
-            'Cadastro indisponível no modo demonstrativo. Configure o Firebase para criar uma conta.';
+        _error = 'Cadastro indisponível no modo demonstrativo. Configure o Firebase para criar uma conta.';
       });
       return;
     }
@@ -1125,7 +1131,9 @@ class _MainPageState extends State<MainPage> {
   }
 
   Future<void> _drainSyncQueueIfWifi() async {
-    if (!_isWifi || widget.firestore == null || widget.auth?.currentUser == null) {
+    if (!_isWifi ||
+        widget.firestore == null ||
+        widget.auth?.currentUser == null) {
       await _refreshPendingSyncCount();
       return;
     }
@@ -1340,9 +1348,8 @@ class _MainPageState extends State<MainPage> {
       setState(() {
         _contracts = _contracts
             .map(
-              (item) => item.id == contract.id
-                  ? item.copyWith(active: active)
-                  : item,
+              (item) =>
+                  item.id == contract.id ? item.copyWith(active: active) : item,
             )
             .toList();
       });
@@ -1363,7 +1370,9 @@ class _MainPageState extends State<MainPage> {
       }
     } catch (_) {
       setState(() {
-        _contracts = _contracts.where((item) => item.id != contract.id).toList();
+        _contracts = _contracts
+            .where((item) => item.id != contract.id)
+            .toList();
         if (_preferredContractId == contract.id) {
           _preferredContractId = null;
         }
@@ -1412,7 +1421,8 @@ class _MainPageState extends State<MainPage> {
     if (profile == null || !profile.isReady) {
       throw StateError('A conta ainda não tem acesso para registrar plantões.');
     }
-    if (profile.isPersonal && record.employeeId != profile.effectiveEmployeeId) {
+    if (profile.isPersonal &&
+        record.employeeId != profile.effectiveEmployeeId) {
       throw StateError(
         'Você só pode registrar plantões para seu próprio perfil.',
       );
@@ -1528,7 +1538,8 @@ class _MainPageState extends State<MainPage> {
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
-        builder: (_) => LoginPage(auth: widget.auth, firestore: widget.firestore),
+        builder: (_) =>
+            LoginPage(auth: widget.auth, firestore: widget.firestore),
       ),
       (_) => false,
     );
@@ -1554,9 +1565,9 @@ class _MainPageState extends State<MainPage> {
       .toList();
 
   List<Plantao> _recordsForHospital(UserProfile rhProfile) {
-    final hospitalContractIds = _contractsForHospital(
-      rhProfile,
-    ).map((c) => c.id).toSet();
+    final hospitalContractIds = _contractsForHospital(rhProfile)
+        .map((c) => c.id)
+        .toSet();
     final normalizedName = rhProfile.hospitalName.trim().toLowerCase();
     return _records.where((record) {
       if (record.contractId != null &&
@@ -1615,8 +1626,7 @@ class _MainPageState extends State<MainPage> {
     return source.where((item) {
       final day = DateTime(item.date.year, item.date.month, item.date.day);
       return !day.isBefore(weekStart) && day.isBefore(weekEnd);
-    }).toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
+    }).toList()..sort((a, b) => b.date.compareTo(a.date));
   }
 
   List<Plantao> get _currentWeekRecords => _weekRecordsFrom(_records);
@@ -2840,9 +2850,7 @@ class RhDashboardPage extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(
-              child: _metricBox('${activeEmployees.length}', 'ATIVOS'),
-            ),
+            Expanded(child: _metricBox('${activeEmployees.length}', 'ATIVOS')),
             const SizedBox(width: 8),
             Expanded(
               child: _metricBox('${weekRecords.length}', 'PLANTÕES/SEM'),
@@ -2984,19 +2992,21 @@ class RhDashboardPage extends StatelessWidget {
               style: TextStyle(color: _mutedColor, fontSize: 11),
             ),
           ),
-        ...weekRecords.take(4).map(
-          (record) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _ShiftListCard(
-              record: record,
-              showEmployeeName: true,
-              riskBadges: shiftRiskBadges(
-                shift: record,
-                allEmployeeRecords: consolidatedSource,
+        ...weekRecords
+            .take(4)
+            .map(
+              (record) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _ShiftListCard(
+                  record: record,
+                  showEmployeeName: true,
+                  riskBadges: shiftRiskBadges(
+                    shift: record,
+                    allEmployeeRecords: consolidatedSource,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
         const SizedBox(height: 10),
         FilledButton.icon(
           onPressed: onOpenTeam,
@@ -3019,13 +3029,9 @@ class RhDashboardPage extends StatelessWidget {
         const SizedBox(height: 10),
         Row(
           children: [
-            Expanded(
-              child: _secondaryButton('RELATÓRIO PDF', onOpenReport),
-            ),
+            Expanded(child: _secondaryButton('RELATÓRIO PDF', onOpenReport)),
             const SizedBox(width: 8),
-            Expanded(
-              child: _secondaryButton('NOVO PLANTÃO', onRegisterShift),
-            ),
+            Expanded(child: _secondaryButton('NOVO PLANTÃO', onRegisterShift)),
           ],
         ),
         if (canManageAccess) ...[
@@ -3176,8 +3182,7 @@ class _SummaryPageState extends State<SummaryPage> {
     final weekRecords = scopedRecords.where((item) {
       final day = DateTime(item.date.year, item.date.month, item.date.day);
       return !day.isBefore(weekStart) && day.isBefore(weekEnd);
-    }).toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
+    }).toList()..sort((a, b) => b.date.compareTo(a.date));
     final displayedWeeklyHours = selectedContract == null
         ? widget.weeklyHours
         : calculateContractWeeklyHours(
@@ -3206,9 +3211,7 @@ class _SummaryPageState extends State<SummaryPage> {
               child: _metricCard(_formatCompactHours(monthlyWorked), 'MÊS'),
             ),
             const SizedBox(width: 8),
-            Expanded(
-              child: _metricCard('${weekRecords.length}', 'PLANTÕES'),
-            ),
+            Expanded(child: _metricCard('${weekRecords.length}', 'PLANTÕES')),
           ],
         ),
         const SizedBox(height: 12),
@@ -3547,8 +3550,10 @@ class _SummaryPageState extends State<SummaryPage> {
                                 ),
                                 if (widget.onLaunchShiftForContract != null)
                                   InkWell(
-                                    onTap: () => widget
-                                        .onLaunchShiftForContract!(contract),
+                                    onTap: () =>
+                                        widget.onLaunchShiftForContract!(
+                                          contract,
+                                        ),
                                     child: const Text(
                                       '+ Lançar plantão',
                                       style: TextStyle(
@@ -3637,6 +3642,14 @@ class _SummaryPageState extends State<SummaryPage> {
             ),
           ),
         ],
+        const SizedBox(height: 12),
+        ExhaustionForecastSection(
+          records: resolvedEmployeeId == null
+              ? widget.records
+              : widget.records
+                    .where((item) => item.employeeId == resolvedEmployeeId)
+                    .toList(),
+        ),
         const SizedBox(height: 18),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3691,33 +3704,36 @@ class _SummaryPageState extends State<SummaryPage> {
               style: const TextStyle(color: _mutedColor, fontSize: 11),
             ),
           ),
-        ...weekRecords.take(4).map(
-          (record) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _ShiftListCard(
-              record: record,
-              riskBadges: shiftRiskBadges(
-                shift: record,
-                allEmployeeRecords: widget.records,
+        ...weekRecords
+            .take(4)
+            .map(
+              (record) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _ShiftListCard(
+                  record: record,
+                  riskBadges: shiftRiskBadges(
+                    shift: record,
+                    allEmployeeRecords: widget.records,
+                  ),
+                  trailingAction: widget.onEditShift == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Editar plantão',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => widget.onEditShift!(record),
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            size: 16,
+                            color: _blueColor,
+                          ),
+                        ),
+                ),
               ),
-              trailingAction: widget.onEditShift == null
-                  ? null
-                  : IconButton(
-                      tooltip: 'Editar plantão',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => widget.onEditShift!(record),
-                      icon: const Icon(
-                        Icons.edit_outlined,
-                        size: 16,
-                        color: _blueColor,
-                      ),
-                    ),
             ),
-          ),
-        ),
         const SizedBox(height: 10),
         FilledButton.icon(
-          onPressed: selectedContract != null &&
+          onPressed:
+              selectedContract != null &&
                   widget.onLaunchShiftForContract != null
               ? () => widget.onLaunchShiftForContract!(selectedContract!)
               : widget.onNewPlantao,
@@ -3799,9 +3815,7 @@ class _SummaryPageState extends State<SummaryPage> {
       decoration: BoxDecoration(
         color: selected ? _blueSurfaceColor : _backgroundColor,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: selected ? _blueColor : _panelBorderColor,
-        ),
+        border: Border.all(color: selected ? _blueColor : _panelBorderColor),
       ),
       child: Text(
         label,
@@ -4075,8 +4089,7 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
   void initState() {
     super.initState();
     _timeZoneId =
-        widget.editingRecord?.timeZoneId ??
-        resolveLocalTimeZoneLocation().name;
+        widget.editingRecord?.timeZoneId ?? resolveLocalTimeZoneLocation().name;
     _syncDefaultEmployee();
     _syncDefaultContract();
     final editing = widget.editingRecord;
@@ -4477,8 +4490,7 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
         _intervalStart == null &&
         !_noInterval) {
       setState(() {
-        _error =
-            'Informe os horários do intervalo ou marque que não houve intervalo.';
+        _error = 'Informe os horários do intervalo ou marque que não houve intervalo.';
         _saving = false;
       });
       return;
@@ -4943,8 +4955,8 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
                   targetDates.isEmpty
                       ? 'Selecione pelo menos 1 dia da semana.'
                       : '${targetDates.length} ${targetDates.length == 1 ? 'plantão selecionado' : 'plantões selecionados'}: '
-                        '${targetDates.take(5).map((d) => DateFormat('dd/MM').format(d)).join(', ')}'
-                        '${targetDates.length > 5 ? ' (+${targetDates.length - 5})' : ''}',
+                            '${targetDates.take(5).map((d) => DateFormat('dd/MM').format(d)).join(', ')}'
+                            '${targetDates.length > 5 ? ' (+${targetDates.length - 5})' : ''}',
                   style: TextStyle(
                     color: targetDates.isEmpty ? _redColor : _blueColor,
                     fontSize: 10,
@@ -5006,11 +5018,7 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
             ),
             child: Row(
               children: [
-                const Icon(
-                  Icons.public_outlined,
-                  size: 15,
-                  color: _blueColor,
-                ),
+                const Icon(Icons.public_outlined, size: 15, color: _blueColor),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -5091,7 +5099,8 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
         const SizedBox(height: 14),
         _eyebrow('TIPO DE ATIVIDADE'),
         const SizedBox(height: 8),
-        if (_activity.trim().isNotEmpty && !_activities.contains(_activity)) ...[
+        if (_activity.trim().isNotEmpty &&
+            !_activities.contains(_activity)) ...[
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
@@ -5304,7 +5313,8 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
                 ),
                 const SizedBox(height: 6),
                 ...liveRisks.map((risk) {
-                  final riskColor = risk.severity == ScheduleRiskSeverity.illegal
+                  final riskColor =
+                      risk.severity == ScheduleRiskSeverity.illegal
                       ? _redColor
                       : _orangeColor;
                   return Padding(
@@ -5403,9 +5413,7 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
       decoration: BoxDecoration(
         color: selected ? _blueSurfaceColor : _panelColor,
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(
-          color: selected ? _blueColor : _panelBorderColor,
-        ),
+        border: Border.all(color: selected ? _blueColor : _panelBorderColor),
       ),
       child: Text(
         label,
@@ -5612,10 +5620,7 @@ class _MonthlyPageState extends State<MonthlyPage> {
             ),
             Text(
               _capitalize(DateFormat('MMMM yyyy', 'pt_BR').format(_month)),
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
             IconButton(
               tooltip: 'Próximo mês',
@@ -5734,9 +5739,7 @@ class _MonthlyPageState extends State<MonthlyPage> {
                         color: selected
                             ? _blueSurfaceColor
                             : Colors.transparent,
-                        border: selected
-                            ? Border.all(color: _blueColor)
-                            : null,
+                        border: selected ? Border.all(color: _blueColor) : null,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Column(
@@ -6146,6 +6149,23 @@ class _ReportPageState extends State<ReportPage> {
   bool _pdfShared = false;
   bool _sharingPdf = false;
   bool _csvExported = false;
+  int? _encryptedCount;
+
+  /// Guarda uma cópia cifrada (AES-256-GCM) do relatório no aparelho.
+  /// O cofre vem do Riverpod; sem ProviderScope (testes de tela), não salva.
+  Future<void> _storeEncrypted(Uint8List bytes, String filename) async {
+    try {
+      final vault = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(reportVaultProvider);
+      await vault.save(filename: filename, bytes: bytes);
+      final count = (await vault.list()).length;
+      if (mounted) setState(() => _encryptedCount = count);
+    } catch (error) {
+      debugPrint('Cópia cifrada do relatório não salva: $error');
+    }
+  }
 
   int _weeksOverLimit(List<Plantao> monthItems) {
     final hoursByWeek = <DateTime, double>{};
@@ -6165,6 +6185,10 @@ class _ReportPageState extends State<ReportPage> {
       employees: widget.employees,
       contracts: widget.contracts,
       isRh: widget.isRh,
+    );
+    await _storeEncrypted(
+      bytes,
+      'plantao-legal-${DateFormat('yyyy-MM').format(_month)}.pdf',
     );
     await Printing.layoutPdf(
       onLayout: (_) async => bytes,
@@ -6186,6 +6210,7 @@ class _ReportPageState extends State<ReportPage> {
       );
       final filename =
           'plantao-legal-${DateFormat('yyyy-MM').format(_month)}.pdf';
+      await _storeEncrypted(bytes, filename);
       final monthTitle = _capitalize(
         DateFormat('MMMM yyyy', 'pt_BR').format(_month),
       );
@@ -6233,6 +6258,10 @@ class _ReportPageState extends State<ReportPage> {
         employees: widget.employees,
         contracts: widget.contracts,
         isRh: widget.isRh,
+      );
+      await _storeEncrypted(
+        Uint8List.fromList(utf8.encode(csvContent)),
+        'plantao-legal-${DateFormat('yyyy-MM').format(_month)}.csv',
       );
       await exportCsvFile(
         csvContent: csvContent,
@@ -6354,9 +6383,7 @@ class _ReportPageState extends State<ReportPage> {
           backgroundColor: weeksOverLimit > 0
               ? _redSurfaceColor
               : _greenSurfaceColor,
-          borderColor: weeksOverLimit > 0
-              ? _redBorderColor
-              : _greenBorderColor,
+          borderColor: weeksOverLimit > 0 ? _redBorderColor : _greenBorderColor,
           title: weeksOverLimit > 0
               ? 'Acima do limite NR-17'
               : 'Dentro do limite NR-17',
@@ -6371,8 +6398,9 @@ class _ReportPageState extends State<ReportPage> {
           backgroundColor: _panelColor,
           borderColor: _panelBorderColor,
           title: 'Processamento 100% local',
-          description:
-              'Os relatórios PDF e Excel (CSV) são gerados localmente no dispositivo sem envio externo.',
+          description: _encryptedCount == null
+              ? 'Os relatórios PDF e Excel (CSV) são gerados localmente, sem envio externo. A cópia guardada no aparelho é cifrada com AES-256-GCM.'
+              : 'Gerado localmente, sem envio externo. $_encryptedCount relatório(s) guardado(s) cifrado(s) com AES-256-GCM neste aparelho.',
         ),
         if (widget.isRh) ...[
           const SizedBox(height: 16),
@@ -6577,10 +6605,7 @@ class _ReportPageState extends State<ReportPage> {
                   height: 15,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Icon(
-                  _pdfShared ? Icons.check : Icons.share_outlined,
-                  size: 17,
-                ),
+              : Icon(_pdfShared ? Icons.check : Icons.share_outlined, size: 17),
           label: Text(
             _sharingPdf
                 ? 'PREPARANDO PDF...'
