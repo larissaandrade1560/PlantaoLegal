@@ -127,7 +127,7 @@ Tela Inicial
 
 ### Unidade II
 
-- **Matheus Costa** — Evolução completa do aplicativo Flutter (`v0.7.0` a `v0.9.0`): interface Figma em modo escuro, perfis ADM / RH por hospital (isolamento LGPD) e Empregado, múltiplos contratos/vínculos, CRUD de plantões com escala recorrente, bloqueio de conflitos e alertas de jornada, relatórios PDF/CSV com compartilhamento WhatsApp, notificações locais 20h (> 60h) e background Android, datas complexas/DST/multi-dia, fila de sincronização Offline-First (Wi-Fi), regras `firestore.rules` e 56 testes automatizados.
+- **Matheus Costa** — Evolução completa do aplicativo Flutter (`v0.7.0` a `v0.9.0`): implementação logo Figma, perfis ADM / RH por hospital (isolamento LGPD) e Empregado, múltiplos contratos/vínculos, CRUD de plantões com escala recorrente, bloqueio de conflitos e alertas de jornada, relatórios PDF/CSV com compartilhamento WhatsApp, notificações locais 20h (> 60h) e background Android, datas complexas/DST/multi-dia, fila de sincronização Offline-First (Wi-Fi), regras `firestore.rules` e 56 testes automatizados.
 - Genilson Dias — Base inicial do aplicativo Flutter da Unidade II e configuração do Firebase (`app-plantao-legal`).
 - **Larissa Andrade** — Coordenação da Unidade II, reestruturação do aplicativo conforme o aditivo e documentação (com apoio de IA, declarado em `docs/declaracao-uso-ia.md`):
   - consolidação do repositório em `app/` e remoção da cópia duplicada;
