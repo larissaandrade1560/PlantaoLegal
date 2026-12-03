@@ -63,7 +63,7 @@ Para executar no Android (7.0+ / `minSdk 24`), inicie um emulador ou conecte um 
 - [Escopo, EAP e planejamento de sprints](./docs/escopo-e-planejamento.md)
 - [Registro de uso de IA e bibliotecas](./docs/uso-de-ia.md)
 - [Declaração de uso de IA generativa (Portaria CNPq nº 2.664/2026)](./docs/declaracao-uso-ia.md)
-- [Slides da apresentação da Unidade II](https://claude.ai/artifact/R1ytZiMDh7cNzi4tVsdzHy)
+- [Slides da apresentação da Unidade II (PDF)](./slides/Plantao-Legal-Unidade-II.pdf)
 
 ## Principais funcionalidades
 
@@ -156,6 +156,9 @@ PlantaoLegal/
 │   ├── lib/
 │   ├── test/
 │   └── pubspec.yaml
+│
+├── slides/
+│   └── Plantao-Legal-Unidade-II.pdf
 │
 └── docs/
     ├── escopo-e-planejamento.md
