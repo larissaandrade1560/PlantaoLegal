@@ -1,0 +1,60 @@
+flowchart TD
+    Start["Entrada: Login (E-mail / Senha)"] -->|"Esqueci minha senha"| Reset["Recuperação de senha por e-mail"]
+    Reset --> Start
+    Start -->|"Criar conta"| SignUp["Crie sua conta (1º vínculo, cargo, escala)"]
+    SignUp -->|"Criar conta / Já tenho conta"| Start
+
+    Start -->|"Entrar (Firebase Auth)"| RoleCheck{"Perfil do usuário"}
+
+    %% Fluxo Empregado (Conta normal)
+    RoleCheck -->|"Empregado"| EmpResumo["Resumo (Bateria consolidada, alertas, Wi-Fi)"]
+    subgraph EmpTabs["Barra Inferior — Empregado"]
+        EmpResumo
+        EmpPlantao["Plantão (Novo / Conflitos / Intervalo)"]
+        EmpMensal["Mensal (Calendário / Editar / Excluir)"]
+        EmpRelatorio["Relatório (PDF / WhatsApp / CSV local)"]
+    end
+    EmpResumo <--> EmpPlantao
+    EmpResumo <--> EmpMensal
+    EmpResumo <--> EmpRelatorio
+    EmpPlantao <--> EmpMensal
+    EmpPlantao <--> EmpRelatorio
+    EmpMensal <--> EmpRelatorio
+
+    EmpResumo -->|"+ Novo Plantão"| EmpPlantao
+    EmpResumo -->|"Ver Mês"| EmpMensal
+    EmpResumo -->|"Relatório PDF"| EmpRelatorio
+    EmpRelatorio -->|"Gerar PDF / WhatsApp / CSV"| LocalExport["Exportação Local (Sem envio ao Firebase)"]
+
+    EmpResumo -->|"Menu superior"| EmpMenu["Menu / Conta / Meus Trabalhos (Contratos)"]
+    EmpMenu -->|"Gerenciar vínculos"| Contratos["Meus Trabalhos (N contratos)"]
+    Contratos -->|"Soma na bateria consolidada"| EmpResumo
+    EmpMenu -->|"Desconectar"| Start
+
+    %% Fluxo RH e ADM
+    RoleCheck -->|"RH do Hospital"| RhPainel["Painel RH (Equipe do hospital)"]
+    subgraph RhTabs["Barra Inferior — RH"]
+        RhPainel
+        RhEquipe["Equipe (Ativos / Alertas / Arquivados)"]
+        RhMensal["Mensal (Escala e fechamento)"]
+        RhRelatorio["Relatório (PDF / WhatsApp / CSV local)"]
+    end
+    RhPainel <--> RhEquipe
+    RhPainel <--> RhMensal
+    RhPainel <--> RhRelatorio
+    RhEquipe <--> RhMensal
+    RhEquipe <--> RhRelatorio
+    RhMensal <--> RhRelatorio
+
+    RhPainel -->|"Novo Plantão"| RhNovoPlantao["Novo Plantão (RH)"]
+    RhNovoPlantao --> RhPainel
+    RhPainel -->|"Monitorar Equipe"| RhEquipe
+    RhPainel -->|"Relatório PDF"| RhRelatorio
+    RhRelatorio -->|"Gerar PDF / WhatsApp / CSV"| LocalExport
+
+    RhPainel -->|"Menu superior"| RhMenu["Menu / Minha Conta (Hospital)"]
+    RhMenu -->|"Desconectar"| Start
+
+    RoleCheck -->|"ADM"| AdmFlow["Administração (Aprovar contas / Promover RH + firestore.rules)"]
+    AdmFlow --> RhPainel
+    AdmFlow -.->|"Desconectar"| Start   
