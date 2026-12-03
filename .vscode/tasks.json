@@ -1,0 +1,21 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Analisar e testar app Flutter",
+			"type": "shell",
+			"command": "flutter analyze; flutter test",
+			"options": { "cwd": "${workspaceFolder}/app" },
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Abrir app no Chrome",
+			"type": "shell",
+			"command": "flutter run -d chrome",
+			"options": { "cwd": "${workspaceFolder}/app" },
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}

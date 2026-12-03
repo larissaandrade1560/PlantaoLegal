@@ -1,0 +1,25 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "app-plantao-legal",
+          "appId": "1:76567783779:android:0d53091046afbef7b1cb56",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "app-plantao-legal",
+          "configurations": {
+            "android": "1:76567783779:android:0d53091046afbef7b1cb56",
+            "web": "1:76567783779:web:d2be79a3cc3aa30eb1cb56"
+          }
+        }
+      }
+    }
+  }
+}

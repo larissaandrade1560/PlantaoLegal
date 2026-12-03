@@ -7,6 +7,12 @@ flutter pub get
 flutter run -d chrome
 ```
 
+Para executar no Microsoft Edge:
+
+```powershell
+flutter run -d edge
+```
+
 Para executar no Android, inicie um emulador ou conecte um dispositivo com depuração USB e use `flutter run`. Para análise e testes:
 
 ```powershell
@@ -16,13 +22,20 @@ flutter test
 
 ## Firebase
 
-O grupo precisa criar/configurar o projeto Firebase e ativar Authentication por e-mail/senha e Cloud Firestore. Configure as plataformas com a [documentação FlutterFire](https://firebase.google.com/docs/flutter/setup), gere `firebase_options.dart` com FlutterFire CLI e inicialize com `DefaultFirebaseOptions.currentPlatform`. O arquivo gerado contém configuração específica do projeto e não está incluído neste repositório.
+O projeto Firebase configurado em `.firebaserc` é `app-plantao-legal`. Ative Authentication por e-mail/senha e Cloud Firestore. Os apps Web e Android estão configurados (Android Application ID `plantao.legal.app`); as opções ficam em `lib/firebase_options.dart` e são usadas na inicialização. Para atualizar a configuração, execute `firebase login` e depois `flutterfire configure --project=app-plantao-legal --platforms=web,android` na pasta `app`.
 
-Sem configuração, o app abre em modo demonstrativo local. Não use esse modo nem a persistência `SharedPreferences` com dados reais de jornada; o cache ainda não é criptografado. Restrinja as regras do Firestore para que cada usuário acesse somente `usuarios/{uid}` e seus documentos.
+Publique as regras definidas em `firestore.rules` com `firebase deploy --only firestore:rules`. Novas contas são `pessoal/pending`; o primeiro RH deve ser promovido manualmente no Console do Firestore para `role: rh`, `status: active`, `employeeId: null`. O RH associa manualmente cada conta Pessoal ao documento de funcionário correspondente. Veja os passos detalhados em [docs/modelagem-do-app.md](../docs/modelagem-do-app.md).
+
+Sem configuração, o app abre em modo demonstrativo local. Não use esse modo nem `SharedPreferences` com dados reais; a cópia local não é criptografada.
 
 ## Estrutura
 
 - `lib/main.dart`: telas, navegação e integração de apresentação.
+- `lib/screens/employee_management_page.dart` e `lib/screens/profile_access_page.dart`: gerenciamento da equipe e das contas, restrito ao RH.
+- `lib/models/user_profile.dart` e `lib/services/user_profile_repository.dart`: perfil, função e estado de acesso.
+- `lib/models/employee.dart` e `lib/services/employee_repository.dart`: modelo e persistência de funcionários.
 - `lib/models/plantao.dart`: modelo de domínio e conversão de/para mapas.
-- `lib/services/plantao_repository.dart`: acesso local e Firestore.
+- `lib/services/plantao_repository.dart`: acesso Firestore por hospital/funcionário e arquivamento lógico.
 - `test/widget_test.dart`: teste básico da tela de login.
+
+Os dados de funcionários usam `SharedPreferences` apenas para demonstração. Os salários não são enviados ao Firestore. Revise e valide as regras no projeto real antes de inserir dados hospitalares.
