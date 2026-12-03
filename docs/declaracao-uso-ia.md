@@ -17,7 +17,7 @@ autoria e pelo conteúdo final.
 | Larissa Andrade | Claude (Anthropic), pelo claude.ai — modelo Claude Opus | Slides da apresentação (30/11 e 02/12/2026) | Estruturar o roteiro e o layout dos slides a partir do código e dos documentos do grupo |
 | Larissa Andrade | Claude Code — modelo Claude Opus 5.5 | Ajustes finais e verificação (02/12/2026) | Implementar a Bateria Humana multifator, a tradução dos seletores, a previsão de exaustão, a criptografia dos relatórios e os providers Riverpod; escrever 11 testes; executar `flutter analyze`, `flutter test` e o app, e conferir se a documentação descreve o código entregue |
 | Genilson Dias | GitHub Copilot (GitHub/Microsoft) — versão/modelo a confirmar pelo integrante | Primeira versão do app Flutter (Unidade II, 27/11/2026) | Apoio na escrita do código da base inicial do app e da integração com o Firebase |
-| Matheus Costa | Google Antigravity — modelo a confirmar pelo integrante | Evolução do app (`v0.7.0` a `v0.9.0`, commits de 01/12/2026) | Apoio na implementação das telas e serviços do app (perfis ADM/RH, contratos, plantões, notificações, PDF/CSV, fila offline), nos testes automatizados e no CHANGELOG |
+| Matheus Costa | Google Antigravity — modelo Gemini 4 Neon Extra High | Evolução do app (`v0.7.0` a `v0.9.0`, commits de 01/12/2026) | Apoio na implementação das telas e serviços do app (perfis ADM/RH, contratos, plantões, notificações, PDF/CSV, fila offline), nos testes automatizados e no CHANGELOG |
 | Gabriel Ramalho | *a declarar por Gabriel Ramalho (ou "não utilizou")* | Diagrama de classes e modelagem | — |
 | Hunald Barreto | *a declarar por Hunald Barreto (ou "não utilizou")* | Revisão e validação | — |
 
