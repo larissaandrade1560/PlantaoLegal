@@ -32,7 +32,7 @@ String _formatHoursMinutes(double hours) {
   final totalMinutes = (hours * 60).round();
   final h = totalMinutes ~/ 60;
   final m = totalMinutes % 60;
-  return '${h}h ${m.toString().padLeft(2, '0')}min';
+  return '$h:${m.toString().padLeft(2, '0')}';
 }
 
 /// Remove símbolos Unicode fora de Latin-1 que aparecem como caixa "X" na fonte
@@ -67,15 +67,16 @@ Future<Uint8List> buildMonthlyReportPdf({
   required List<WorkContract> contracts,
   required bool isRh,
 }) async {
-  final items = allRecords
-      .where(
-        (item) =>
-            item.deletedAt == null &&
-            item.date.year == month.year &&
-            item.date.month == month.month,
-      )
-      .toList()
-    ..sort((a, b) => a.date.compareTo(b.date));
+  final items =
+      allRecords
+          .where(
+            (item) =>
+                item.deletedAt == null &&
+                item.date.year == month.year &&
+                item.date.month == month.month,
+          )
+          .toList()
+        ..sort((a, b) => a.date.compareTo(b.date));
 
   final totalHours = items.fold(0.0, (sum, item) => sum + item.effectiveHours);
   final days = _daysInMonth(month.year, month.month);
@@ -362,18 +363,20 @@ Future<Uint8List> buildMonthlyReportPdf({
                   ),
                 ),
                 pw.SizedBox(height: 4),
-                ...monthRiskAlerts.take(6).map(
-                  (alert) => pw.Padding(
-                    padding: const pw.EdgeInsets.only(bottom: 3),
-                    child: pw.Text(
-                      '- [${_pdfSafe(alert.badgeLabel)}] ${_pdfSafe(alert.title)}: ${_pdfSafe(alert.description)}',
-                      style: const pw.TextStyle(
-                        fontSize: 8.5,
-                        color: _pdfDarkHeader,
+                ...monthRiskAlerts
+                    .take(6)
+                    .map(
+                      (alert) => pw.Padding(
+                        padding: const pw.EdgeInsets.only(bottom: 3),
+                        child: pw.Text(
+                          '- [${_pdfSafe(alert.badgeLabel)}] ${_pdfSafe(alert.title)}: ${_pdfSafe(alert.description)}',
+                          style: const pw.TextStyle(
+                            fontSize: 8.5,
+                            color: _pdfDarkHeader,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -699,15 +702,16 @@ String buildMonthlyReportCsv({
   required List<WorkContract> contracts,
   required bool isRh,
 }) {
-  final items = allRecords
-      .where(
-        (item) =>
-            item.deletedAt == null &&
-            item.date.year == month.year &&
-            item.date.month == month.month,
-      )
-      .toList()
-    ..sort((a, b) => a.date.compareTo(b.date));
+  final items =
+      allRecords
+          .where(
+            (item) =>
+                item.deletedAt == null &&
+                item.date.year == month.year &&
+                item.date.month == month.month,
+          )
+          .toList()
+        ..sort((a, b) => a.date.compareTo(b.date));
 
   final totalHours = items.fold(0.0, (sum, item) => sum + item.effectiveHours);
   final days = _daysInMonth(month.year, month.month);

@@ -613,7 +613,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
 
   Future<void> _loadHospitals() async {
     try {
-      final hospitals = await const HospitalDirectoryRepository().loadAll();
+      final hospitals = await HospitalDirectoryRepository(
+        firestore: widget.firestore,
+      ).loadAll();
       if (!mounted) return;
       setState(() {
         _hospitals = hospitals;
@@ -1083,8 +1085,8 @@ class _MainPageState extends State<MainPage> {
     syncQueue: SyncQueueService.instance,
     isWifiAvailable: () => _isWifi,
   );
-  final HospitalDirectoryRepository _hospitalDirectory =
-      const HospitalDirectoryRepository();
+  late final HospitalDirectoryRepository _hospitalDirectory =
+      HospitalDirectoryRepository(firestore: widget.firestore);
   List<Plantao> _records = [];
   List<Employee> _employees = [];
   List<WorkContract> _contracts = [];
@@ -1274,6 +1276,42 @@ class _MainPageState extends State<MainPage> {
       var employees = await _employeeRepository.load(
         employeeId: canReadAll ? null : profile.effectiveEmployeeId,
       );
+      if (canReadAll && widget.firestore != null) {
+        final syncResult = await UserProfileRepository(widget.firestore)
+            .syncFromFirebase();
+        final existingIds = employees.map((e) => e.id).toSet();
+        final existingEmails = employees
+            .map((e) => e.email.trim().toLowerCase())
+            .where((e) => e.isNotEmpty)
+            .toSet();
+        final merged = List<Employee>.from(employees);
+        for (final account in syncResult.profiles) {
+          if (account.isAdmin || account.isRh) continue;
+          final empId = account.effectiveEmployeeId;
+          final lowerEmail = account.email.trim().toLowerCase();
+          if (existingIds.contains(empId) ||
+              (lowerEmail.isNotEmpty && existingEmails.contains(lowerEmail))) {
+            continue;
+          }
+          existingIds.add(empId);
+          if (lowerEmail.isNotEmpty) existingEmails.add(lowerEmail);
+          merged.add(
+            Employee(
+              id: empId,
+              name: account.name.trim().isNotEmpty
+                  ? account.name.trim()
+                  : (account.email.isNotEmpty ? account.email : 'Usuário'),
+              email: account.email,
+              role: 'Plantonista',
+              department: 'Não vinculado',
+              hireDate: DateTime.now(),
+              active: !account.isDisabled,
+            ),
+          );
+        }
+        employees = merged;
+        await _loadHospitals();
+      }
       if (profile.isPersonal && employees.isEmpty) {
         final fallback = Employee(
           id: profile.effectiveEmployeeId,
@@ -1555,14 +1593,41 @@ class _MainPageState extends State<MainPage> {
     return null;
   }
 
-  List<WorkContract> _contractsForHospital(UserProfile rhProfile) => _contracts
-      .where(
-        (contract) => contract.matchesHospital(
-          hospitalId: rhProfile.uid,
-          hospitalName: rhProfile.hospitalName,
-        ),
-      )
-      .toList();
+  String _resolvedHospitalIdFor(UserProfile rhProfile) {
+    final normalizedName = rhProfile.hospitalName.trim().toLowerCase();
+    for (final hospital in _hospitals) {
+      if (hospital.effectiveRhUid == rhProfile.uid ||
+          hospital.id == rhProfile.uid) {
+        return hospital.id;
+      }
+    }
+    if (normalizedName.isNotEmpty) {
+      for (final hospital in _hospitals) {
+        if (hospital.name.trim().toLowerCase() == normalizedName) {
+          return hospital.id;
+        }
+      }
+    }
+    return rhProfile.uid;
+  }
+
+  List<WorkContract> _contractsForHospital(UserProfile rhProfile) {
+    final resolvedHospitalId = _resolvedHospitalIdFor(rhProfile);
+    return _contracts
+        .where(
+          (contract) =>
+              contract.matchesHospital(
+                hospitalId: resolvedHospitalId,
+                hospitalName: rhProfile.hospitalName,
+              ) ||
+              (resolvedHospitalId != rhProfile.uid &&
+                  contract.matchesHospital(
+                    hospitalId: rhProfile.uid,
+                    hospitalName: rhProfile.hospitalName,
+                  )),
+        )
+        .toList();
+  }
 
   List<Plantao> _recordsForHospital(UserProfile rhProfile) {
     final hospitalContractIds = _contractsForHospital(rhProfile)
@@ -1579,7 +1644,14 @@ class _MainPageState extends State<MainPage> {
   }
 
   Set<String> get _nonEmployeeAccountIds {
-    final ids = _hospitals.map((h) => h.id).toSet();
+    final ids = <String>{};
+    for (final hospital in _hospitals) {
+      ids.add(hospital.id);
+      final rhUid = hospital.effectiveRhUid;
+      if (rhUid != null && rhUid.isNotEmpty) {
+        ids.add(rhUid);
+      }
+    }
     final profile = _profile;
     if (profile != null && (profile.isRh || profile.isAdmin)) {
       ids.add(profile.uid);
@@ -1850,6 +1922,7 @@ class _MainPageState extends State<MainPage> {
             excludedEmployeeIds: _nonEmployeeAccountIds,
             records: _records,
             contracts: _contracts,
+            onSaveContract: _saveContract,
             onOpenEmployeeContracts: (employee) {
               setState(() {
                 _contractsTargetEmployee = employee;
@@ -1899,10 +1972,11 @@ class _MainPageState extends State<MainPage> {
             auth: widget.auth,
             initialEmployees: _employees,
             excludedEmployeeIds: _nonEmployeeAccountIds,
-            hospitalId: profile.uid,
+            hospitalId: _resolvedHospitalIdFor(profile),
             hospitalName: profile.hospitalName,
             records: _records,
             contracts: _contracts,
+            onSaveContract: _saveContract,
             onEmployeesChanged: (employees) {
               setState(() {
                 _employees = employees;
@@ -2619,7 +2693,7 @@ class AdmDashboardPage extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Libere contas como RH definindo o Nome do Hospital. Cada hospital cadastrado aparecerá automaticamente para os empregados selecionarem ao criar conta ou adicionar um trabalho.',
+                'Na aba "Hospitais e Acessos", o ADM cadastra hospitais e denomina a conta de RH responsável por cada hospital. Cada hospital cadastrado aparece automaticamente para os empregados selecionarem ao criar conta ou adicionar um trabalho.',
                 style: TextStyle(color: _mutedColor, fontSize: 11),
               ),
             ],
@@ -2627,7 +2701,7 @@ class AdmDashboardPage extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         const Text(
-          'HOSPITAIS LIBERADOS NO APP',
+          'HOSPITAIS CADASTRADOS NO APP',
           style: TextStyle(
             color: _mutedColor,
             fontSize: 10,
@@ -2645,7 +2719,7 @@ class AdmDashboardPage extends StatelessWidget {
               border: Border.all(color: _panelBorderColor),
             ),
             child: const Text(
-              'Nenhum hospital (RH) liberado ainda. Abra "Hospitais e Acessos" para promover uma conta para RH e definir o nome do hospital.',
+              'Nenhum hospital cadastrado ainda. Abra "Hospitais e Acessos" para cadastrar um hospital e denominar o RH dele.',
               style: TextStyle(color: _mutedColor, fontSize: 11),
             ),
           )
@@ -2661,10 +2735,10 @@ class AdmDashboardPage extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.local_hospital_outlined,
                     size: 18,
-                    color: _blueColor,
+                    color: hospital.hasRh ? _blueColor : _amberColor,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -2678,14 +2752,17 @@ class AdmDashboardPage extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        if (hospital.email.isNotEmpty)
-                          Text(
-                            hospital.email,
-                            style: const TextStyle(
-                              color: _mutedColor,
-                              fontSize: 10,
-                            ),
+                        Text(
+                          hospital.hasRh
+                              ? (hospital.email.isNotEmpty
+                                    ? 'RH: ${hospital.email}'
+                                    : 'RH vinculado')
+                              : 'Aguardando denominação de RH',
+                          style: const TextStyle(
+                            color: _mutedColor,
+                            fontSize: 10,
                           ),
+                        ),
                       ],
                     ),
                   ),
@@ -2695,13 +2772,14 @@ class AdmDashboardPage extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: _greenColor.withValues(alpha: 0.14),
+                      color: (hospital.hasRh ? _greenColor : _amberColor)
+                          .withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: const Text(
-                      'RH ATIVO',
+                    child: Text(
+                      hospital.hasRh ? 'RH ATIVO' : 'SEM RH',
                       style: TextStyle(
-                        color: _greenColor,
+                        color: hospital.hasRh ? _greenColor : _amberColor,
                         fontSize: 9,
                         fontWeight: FontWeight.w700,
                       ),
@@ -4051,20 +4129,11 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
   String? _employeeId;
   String? _contractId;
   bool _noInterval = false;
-  String _activity = 'Médico';
   static const _endDayOptions = <(int, String)>[
     (0, 'Auto'),
     (1, '+1 dia'),
     (2, '+2 dias'),
     (3, '+3 dias'),
-  ];
-  static const _activities = [
-    'Médico',
-    'Enfermeiro',
-    'Técnico',
-    'Segurança',
-    'Motorista',
-    'Bombeiro',
   ];
   static const _weekdayOptions = <(int, String)>[
     (DateTime.monday, 'Seg'),
@@ -4114,7 +4183,6 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
         _endDayOffset = daySpan.clamp(1, 3);
         _showAdvancedTime = true;
       }
-      _activity = editing.activity;
       if (editing.employeeId != null && editing.employeeId!.isNotEmpty) {
         _employeeId = editing.employeeId;
       }
@@ -4136,7 +4204,6 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
       for (final employee in widget.employees) {
         if (employee.id == widget.lockedEmployeeId && employee.active) {
           _employeeId = employee.id;
-          _activity = employee.role;
           return;
         }
       }
@@ -4144,7 +4211,6 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
     for (final employee in widget.employees) {
       if (employee.active) {
         _employeeId = employee.id;
-        _activity = employee.role;
         return;
       }
     }
@@ -4187,10 +4253,6 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
       _contractId = widget.initialContractId;
     } else if (!contracts.any((c) => c.id == _contractId)) {
       _contractId = contracts.first.id;
-    }
-    final chosen = _selectedContract;
-    if (!_isEditing && chosen != null && chosen.role.trim().isNotEmpty) {
-      _activity = chosen.role.trim();
     }
   }
 
@@ -4263,6 +4325,10 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
   }) {
     final shiftStart = _shiftStartFor(day);
     final shiftEnd = _shiftEndFor(day);
+    final contractRole = contract?.role.trim() ?? '';
+    final resolvedActivity = contractRole.isNotEmpty
+        ? contractRole
+        : employee.role.trim();
     DateTime? intervalStart;
     DateTime? intervalEnd;
     if (_intervalStart != null && _intervalEnd != null) {
@@ -4275,7 +4341,7 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
       start: shiftStart,
       end: shiftEnd,
       regularHours: contract?.dailyHours ?? employee.jornada.dailyHours,
-      activity: _activity,
+      activity: resolvedActivity,
       employeeId: employee.id,
       employeeName: employee.name,
       contractId: contract?.id,
@@ -4361,7 +4427,6 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
       (employee) => employee.id == _employeeId && employee.active,
     )) {
       _employeeId = null;
-      _activity = 'Médico';
       _intervalStart = null;
       _intervalEnd = null;
       _noInterval = false;
@@ -4779,12 +4844,6 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
                   _intervalStart = null;
                   _intervalEnd = null;
                   _noInterval = false;
-                  for (final employee in activeEmployees) {
-                    if (employee.id == value) {
-                      _activity = employee.role;
-                      break;
-                    }
-                  }
                 }
                 _employeeId = value;
                 _syncDefaultContract();
@@ -4827,10 +4886,6 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
                 .toList(),
             onChanged: (value) => setState(() {
               _contractId = value;
-              final contract = _selectedContract;
-              if (contract != null && contract.role.trim().isNotEmpty) {
-                _activity = contract.role.trim();
-              }
             }),
           ),
           const SizedBox(height: 12),
@@ -5096,80 +5151,6 @@ class _AddPlantaoPageState extends State<AddPlantaoPage> {
             ),
           ),
         ],
-        const SizedBox(height: 14),
-        _eyebrow('TIPO DE ATIVIDADE'),
-        const SizedBox(height: 8),
-        if (_activity.trim().isNotEmpty &&
-            !_activities.contains(_activity)) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(
-              color: _blueSurfaceColor,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _blueColor),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.check_circle_outline,
-                  size: 15,
-                  color: _blueColor,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Cargo selecionado: $_activity',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _blueColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
-        GridView.count(
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 8,
-          mainAxisSpacing: 8,
-          childAspectRatio: 2.35,
-          children: _activities.map((activity) {
-            final selected = _activity == activity;
-            return Semantics(
-              button: true,
-              selected: selected,
-              child: InkWell(
-                onTap: () => setState(() => _activity = activity),
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: selected ? _blueSurfaceColor : _panelColor,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: selected ? _blueColor : _panelBorderColor,
-                    ),
-                  ),
-                  child: Text(
-                    activity,
-                    style: TextStyle(
-                      color: selected ? _blueColor : _mutedColor,
-                      fontSize: 11,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
         const SizedBox(height: 14),
         _box(
           child: Column(
@@ -5581,7 +5562,7 @@ class _MonthlyPageState extends State<MonthlyPage> {
               .toSet()
               .length
               .toString()
-        : '${workload.balanceHours >= 0 ? '+' : ''}${workload.balanceHours.toStringAsFixed(1)}h';
+        : '${workload.balanceHours >= 0 ? '+' : ''}${_formatCompactHours(workload.balanceHours.abs())}';
 
     final firstDay = DateTime(_month.year, _month.month, 1);
     final leadingDays = firstDay.weekday - 1;
@@ -5871,8 +5852,8 @@ class _MonthlyPageState extends State<MonthlyPage> {
           const SizedBox(height: 8),
           _box(
             child: Text(
-              'Previsto proporcional: ${workload.expectedHours.toStringAsFixed(1)}h • '
-              'Trabalhado: ${workload.workedHours.toStringAsFixed(1)}h\n'
+              'Previsto proporcional: ${_formatCompactHours(workload.expectedHours)} • '
+              'Trabalhado: ${_formatCompactHours(workload.workedHours)}\n'
               'Saldo comparativo proporcional à carga semanal cadastrada.',
               style: const TextStyle(color: _mutedColor, fontSize: 10),
             ),
@@ -5882,7 +5863,7 @@ class _MonthlyPageState extends State<MonthlyPage> {
           const SizedBox(height: 8),
           _box(
             child: Text(
-              '${unlinkedHours.toStringAsFixed(1)}h de registros antigos sem funcionário vinculado aparecem apenas no total geral.',
+              '${_formatCompactHours(unlinkedHours)} de registros antigos sem funcionário vinculado aparecem apenas no total geral.',
               style: const TextStyle(color: _mutedColor, fontSize: 10),
             ),
           ),
@@ -6439,14 +6420,14 @@ class _ReportPageState extends State<ReportPage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${workload.workedHours.toStringAsFixed(1)}h trabalhadas • '
-                      '${workload.expectedHours.toStringAsFixed(1)}h previstas • '
+                      '${_formatCompactHours(workload.workedHours)} trabalhadas • '
+                      '${_formatCompactHours(workload.expectedHours)} previstas • '
                       '${workload.shiftCount} plantões',
                       style: const TextStyle(color: _mutedColor, fontSize: 10),
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Saldo comparativo: ${entryBalance >= 0 ? '+' : ''}${entryBalance.toStringAsFixed(1)}h',
+                      'Saldo comparativo: ${entryBalance >= 0 ? '+' : ''}${_formatCompactHours(entryBalance.abs())}',
                       style: const TextStyle(color: _blueColor, fontSize: 10),
                     ),
                   ],

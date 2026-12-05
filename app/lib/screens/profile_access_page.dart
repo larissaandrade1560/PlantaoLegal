@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/employee.dart';
 import '../models/user_profile.dart';
+import '../services/hospital_directory_repository.dart';
 import '../services/user_profile_repository.dart';
 
 const _accessBackground = Color(0xFF0B0F14);
@@ -13,6 +14,15 @@ const _accessGreen = Color(0xFF34C77B);
 const _accessAmber = Color(0xFFD9A63B);
 const _accessRed = Color(0xFFE5484D);
 
+/// Tela "Hospitais e Acessos" exclusiva do ADM.
+///
+/// Regra de permissão do ADM nesta aba:
+/// - Pode APENAS:
+///   1) Cadastrar novos hospitais no catálogo do aplicativo;
+///   2) Denominar (ou substituir) a conta RH responsável por aquele devido hospital.
+/// - Também exibe, somente para consulta (leitura), todos os perfis sincronizados
+///   do Firebase para facilitar a conferência antes de denominar o RH.
+/// - Não pode criar outros ADMs, editar/desativar contas de empregados ou remover contas.
 class ProfileAccessPage extends StatefulWidget {
   const ProfileAccessPage({
     super.key,
@@ -32,7 +42,11 @@ class ProfileAccessPage extends StatefulWidget {
 }
 
 class _ProfileAccessPageState extends State<ProfileAccessPage> {
+  List<HospitalAccount> _hospitals = [];
   List<UserProfile> _profiles = [];
+  int _remoteUsuariosCount = 0;
+  int _remoteFuncionariosCount = 0;
+  String? _remoteSyncError;
   String _filter = 'Todos';
   bool _loading = true;
   String? _error;
@@ -40,34 +54,66 @@ class _ProfileAccessPageState extends State<ProfileAccessPage> {
   @override
   void initState() {
     super.initState();
-    _loadProfiles();
+    _loadData();
   }
 
-  Future<void> _loadProfiles() async {
+  Future<void> _loadData({bool forceServer = true}) async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final profiles = await widget.repository.loadAll();
+      final syncResult = await widget.repository.syncFromFirebase(
+        forceServer: forceServer,
+      );
+      final hospitals = await widget.repository.hospitalDirectory.loadAll(
+        onlyActive: false,
+      );
       if (!mounted) return;
       setState(() {
-        _profiles = profiles;
+        _profiles = syncResult.profiles;
+        _remoteUsuariosCount = syncResult.remoteUsuariosCount;
+        _remoteFuncionariosCount = syncResult.remoteFuncionariosCount;
+        _remoteSyncError = syncResult.remoteError;
+        _hospitals = hospitals;
         _loading = false;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = 'Não foi possível carregar as contas: $error';
+        _error = 'Não foi possível carregar os hospitais e perfis: $error';
         _loading = false;
       });
+    }
+  }
+
+  /// Contas elegíveis para serem denominadas como RH de um hospital
+  /// (exclui o próprio ADM, contas ADM e contas desativadas).
+  List<UserProfile> get _eligibleRhCandidates => _profiles
+      .where(
+        (profile) =>
+            !profile.isAdmin &&
+            !profile.isDisabled &&
+            profile.uid != widget.currentUid,
+      )
+      .toList()
+    ..sort((a, b) => a.email.toLowerCase().compareTo(b.email.toLowerCase()));
+
+  List<HospitalAccount> get _visibleHospitals {
+    switch (_filter) {
+      case 'Com RH':
+        return _hospitals.where((h) => h.hasRh).toList();
+      case 'Sem RH':
+        return _hospitals.where((h) => !h.hasRh).toList();
+      default:
+        return _hospitals;
     }
   }
 
   String _roleLabel(UserProfile profile) {
     if (profile.isAdmin) return 'ADM';
     if (profile.isRh) return 'RH • HOSPITAL';
-    return 'EMPREGADO';
+    return 'CONTA PESSOAL';
   }
 
   Color _roleColor(UserProfile profile) {
@@ -76,258 +122,221 @@ class _ProfileAccessPageState extends State<ProfileAccessPage> {
     return _accessMuted;
   }
 
-  String _statusLabel(UserProfile profile) {
-    if (profile.status == 'disabled') return 'DESATIVADO';
-    if (profile.isReady) return 'ATIVO';
-    return 'PENDENTE';
+  String _candidateSubtitle(
+    UserProfile candidate,
+    HospitalAccount currentHospital,
+  ) {
+    for (final other in _hospitals) {
+      if (other.effectiveRhUid == candidate.uid) {
+        if (other.id == currentHospital.id) {
+          return 'RH atual deste hospital';
+        }
+        return 'Atualmente RH de ${other.name}';
+      }
+    }
+    return candidate.name.trim().isNotEmpty
+        ? '${candidate.name.trim()} • Conta pessoal'
+        : 'Conta pessoal';
   }
 
-  Color _statusColor(UserProfile profile) {
-    if (profile.status == 'disabled') return _accessRed;
-    if (profile.isReady) return _accessGreen;
-    return _accessMuted;
+  Future<void> _openRegisterHospitalDialog() async {
+    final hospitalName = await showDialog<String>(
+      context: context,
+      builder: (_) => _RegisterHospitalDialog(
+        existingNames: _hospitals
+            .map((h) => h.name.trim().toLowerCase())
+            .toSet(),
+      ),
+    );
+    if (hospitalName == null) return;
+
+    try {
+      final created = await widget.repository.registerHospital(
+        name: hospitalName,
+      );
+      await _loadData(forceServer: false);
+      widget.onProfilesUpdated?.call();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Hospital "${created.name}" cadastrado! Agora você pode denominar o RH dele.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Não foi possível cadastrar o hospital: $error')),
+      );
+    }
   }
 
-  Future<void> _editProfile(UserProfile profile) async {
-    var role = profile.isAdmin ? 'adm' : profile.role;
-    var status = profile.status == 'disabled' ? 'disabled' : 'active';
-    var employeeId = profile.employeeId ?? '';
-    final nameController = TextEditingController(text: profile.name);
+  Future<void> _openDesignateRhDialog(HospitalAccount hospital) async {
+    final candidates = _eligibleRhCandidates;
+    String? selectedUid = hospital.effectiveRhUid;
+    if (selectedUid != null &&
+        !candidates.any((profile) => profile.uid == selectedUid)) {
+      selectedUid = null;
+    }
     String? dialogError;
 
-    final access =
-        await showDialog<
-          ({String role, String status, String? employeeId, String name})
-        >(
-          context: context,
-          builder: (context) => StatefulBuilder(
-            builder: (context, setDialogState) => AlertDialog(
-              backgroundColor: _accessPanel,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: _accessBorder),
-              ),
-              title: Text(
-                'Gerenciar conta',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (profile.email.isNotEmpty) ...[
-                      Text(
-                        profile.email,
-                        style: const TextStyle(
-                          color: _accessMuted,
-                          fontSize: 11,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    DropdownButtonFormField<String>(
-                      initialValue: role,
-                      decoration: const InputDecoration(
-                        labelText: 'Tipo de conta',
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'pessoal',
-                          child: Text('Empregado'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'rh',
-                          child: Text('RH (Hospital / Instituição)'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'adm',
-                          child: Text('ADM (Administrador Geral)'),
-                        ),
-                      ],
-                      onChanged: (value) {
-                        if (value == null) return;
-                        setDialogState(() {
-                          role = value;
-                          dialogError = null;
-                          if (role == 'rh' || role == 'adm') {
-                            status = 'active';
-                            employeeId = '';
-                          }
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: nameController,
-                      decoration: InputDecoration(
-                        labelText: role == 'rh'
-                            ? 'Nome do Hospital *'
-                            : 'Nome do usuário',
-                        prefixIcon: Icon(
-                          role == 'rh'
-                              ? Icons.local_hospital_outlined
-                              : Icons.person_outline,
-                        ),
-                        helperText: role == 'rh'
-                            ? 'Aparecerá na lista de hospitais para os empregados.'
-                            : null,
-                        helperMaxLines: 2,
-                      ),
-                    ),
-                    if (role == 'pessoal') ...[
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: status,
-                        decoration: const InputDecoration(labelText: 'Estado'),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'active',
-                            child: Text('Ativo'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'disabled',
-                            child: Text('Desativado'),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          if (value == null) return;
-                          setDialogState(() => status = value);
-                        },
-                      ),
-                    ],
-                    if (dialogError != null) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        dialogError!,
-                        style: const TextStyle(color: _accessRed, fontSize: 11),
-                      ),
-                    ],
-                    const SizedBox(height: 14),
-                    const Divider(height: 1, color: _accessBorder),
-                    const SizedBox(height: 6),
-                    TextButton.icon(
-                      onPressed: () => Navigator.pop(context, (
-                        role: '__remove__',
-                        status: status,
-                        employeeId: null,
-                        name: '',
-                      )),
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        size: 16,
-                        color: _accessRed,
-                      ),
-                      label: const Text(
-                        'Remover conta da lista do app',
-                        style: TextStyle(color: _accessRed, fontSize: 11),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancelar'),
-                ),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _accessBlue,
-                    foregroundColor: _accessBackground,
-                  ),
-                  onPressed: () {
-                    final typedName = nameController.text.trim();
-                    if (role == 'rh' && typedName.length < 2) {
-                      setDialogState(() {
-                        dialogError =
-                            'Informe o Nome do Hospital para liberar como RH.';
-                      });
-                      return;
-                    }
-                    Navigator.pop(context, (
-                      role: role,
-                      status: status,
-                      employeeId: employeeId.isEmpty ? null : employeeId,
-                      name: typedName,
-                    ));
-                  },
-                  child: const Text('Salvar'),
-                ),
-              ],
-            ),
-          ),
-        );
-    nameController.dispose();
-    if (access == null) return;
-
-    if (access.role == '__remove__') {
-      if (!mounted) return;
-      final confirm = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
+    final chosen = await showDialog<UserProfile>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
           backgroundColor: _accessPanel,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: const BorderSide(color: _accessBorder),
           ),
-          title: const Text(
-            'Remover conta da lista?',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          title: Text(
+            hospital.hasRh
+                ? 'Alterar RH do hospital'
+                : 'Denominar RH do hospital',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
-          content: Text(
-            'A conta "${profile.name.isEmpty ? profile.email : profile.name}" será removida das listas do app e do catálogo de hospitais.\n\nObs.: para liberar o mesmo e-mail novamente no Firebase Authentication, a exclusão final do login precisa ser feita no Firebase Console.',
-            style: const TextStyle(color: _accessMuted, fontSize: 12),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _accessBackground,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: _accessBlue.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.local_hospital_outlined,
+                        color: _accessBlue,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          hospital.name,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (candidates.isEmpty)
+                  const Text(
+                    'Nenhuma conta cadastrada disponível para ser RH. Peça ao responsável pelo RH para criar uma conta no aplicativo (ou clique em "Atualizar do Firebase") e volte aqui para denominá-lo.',
+                    style: TextStyle(color: _accessMuted, fontSize: 11),
+                  )
+                else ...[
+                  const Text(
+                    'Selecione a conta cadastrada que será o RH deste hospital:',
+                    style: TextStyle(color: _accessMuted, fontSize: 11),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedUid,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Conta de RH *',
+                      prefixIcon: Icon(Icons.badge_outlined),
+                    ),
+                    items: candidates.map((candidate) {
+                      final label = candidate.email.isNotEmpty
+                          ? candidate.email
+                          : (candidate.name.isNotEmpty
+                                ? candidate.name
+                                : candidate.uid);
+                      return DropdownMenuItem<String>(
+                        value: candidate.uid,
+                        child: Text(
+                          '$label (${_candidateSubtitle(candidate, hospital)})',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      setDialogState(() {
+                        selectedUid = value;
+                        dialogError = null;
+                      });
+                    },
+                  ),
+                  if (hospital.hasRh &&
+                      selectedUid != null &&
+                      selectedUid != hospital.effectiveRhUid) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'A conta anterior (${hospital.email.isNotEmpty ? hospital.email : hospital.effectiveRhUid}) deixará de ser RH deste hospital.',
+                      style: const TextStyle(color: _accessAmber, fontSize: 10),
+                    ),
+                  ],
+                ],
+                if (dialogError != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    dialogError!,
+                    style: const TextStyle(color: _accessRed, fontSize: 11),
+                  ),
+                ],
+              ],
+            ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Cancelar'),
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: _accessRed,
-                foregroundColor: Colors.white,
+            if (candidates.isNotEmpty)
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: _accessBlue,
+                  foregroundColor: _accessBackground,
+                ),
+                onPressed: () {
+                  if (selectedUid == null || selectedUid!.isEmpty) {
+                    setDialogState(() {
+                      dialogError =
+                          'Selecione uma conta para denominar como RH.';
+                    });
+                    return;
+                  }
+                  final target = candidates.firstWhere(
+                    (item) => item.uid == selectedUid,
+                  );
+                  Navigator.pop(dialogContext, target);
+                },
+                child: const Text('Denominar RH'),
               ),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Remover'),
-            ),
           ],
         ),
-      );
-      if (confirm != true) return;
-      await widget.repository.removeProfileFromApp(profile.uid);
-      await _loadProfiles();
-      widget.onProfilesUpdated?.call();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Conta removida da lista do app.')),
-      );
-      return;
-    }
+      ),
+    );
+    if (chosen == null) return;
 
     try {
-      final synced = await widget.repository.updateAccess(
-        uid: profile.uid,
-        role: access.role,
-        status: access.status,
-        employeeId: access.employeeId,
-        name: access.name,
-        email: profile.email,
+      final result = await widget.repository.assignHospitalRh(
+        hospital: hospital,
+        targetProfile: chosen,
       );
-      await _loadProfiles();
+      await _loadData(forceServer: false);
       widget.onProfilesUpdated?.call();
       if (!mounted) return;
-      final label = access.role == 'rh'
-          ? 'Hospital "${access.name}" liberado como RH!'
-          : 'Conta atualizada.';
+      final label =
+          'RH de "${result.hospital.name}" definido para ${chosen.email.isNotEmpty ? chosen.email : chosen.name}!';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            synced
+            result.syncedToCloud
                 ? label
                 : '$label (salvo localmente neste aparelho)',
           ),
@@ -336,19 +345,8 @@ class _ProfileAccessPageState extends State<ProfileAccessPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Não foi possível atualizar a conta: $error')),
+        SnackBar(content: Text('Não foi possível denominar o RH: $error')),
       );
-    }
-  }
-
-  List<UserProfile> get _visibleProfiles {
-    switch (_filter) {
-      case 'Hospitais (RH)':
-        return _profiles.where((p) => p.isRh).toList();
-      case 'Empregados':
-        return _profiles.where((p) => !p.isRh && !p.isAdmin).toList();
-      default:
-        return _profiles;
     }
   }
 
@@ -368,41 +366,129 @@ class _ProfileAccessPageState extends State<ProfileAccessPage> {
       );
     }
 
-    final rhCount = _profiles.where((p) => p.isRh).length;
-    final empCount = _profiles.where((p) => !p.isRh && !p.isAdmin).length;
-    final visible = _visibleProfiles;
+    final withRhCount = _hospitals.where((h) => h.hasRh).length;
+    final visible = _visibleHospitals;
 
     return RefreshIndicator(
-      onRefresh: _loadProfiles,
+      onRefresh: () => _loadData(forceServer: true),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
-          const Text(
-            'ADMINISTRAÇÃO GERAL',
-            style: TextStyle(
-              color: _accessMuted,
-              fontSize: 10,
-              letterSpacing: 1.4,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Hospitais e Acessos',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ADMINISTRAÇÃO GERAL',
+                      style: TextStyle(
+                        color: _accessMuted,
+                        fontSize: 10,
+                        letterSpacing: 1.4,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Hospitais e Acessos',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _loadData(forceServer: true),
+                icon: const Icon(Icons.cloud_sync_outlined, size: 16),
+                label: const Text('Firebase'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _accessBlue,
+                  side: BorderSide(color: _accessBlue.withValues(alpha: 0.45)),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: _kpi('HOSPITAIS (RH)', '$rhCount', _accessBlue)),
+              Expanded(
+                child: _kpi('HOSPITAIS', '${_hospitals.length}', _accessBlue),
+              ),
               const SizedBox(width: 8),
-              Expanded(child: _kpi('EMPREGADOS', '$empCount', _accessGreen)),
+              Expanded(child: _kpi('COM RH', '$withRhCount', _accessGreen)),
               const SizedBox(width: 8),
               Expanded(
-                child: _kpi('TOTAL', '${_profiles.length}', Colors.white),
+                child: _kpi(
+                  'PERFIS FIREBASE',
+                  '${_profiles.length}',
+                  Colors.white,
+                ),
               ),
             ],
           ),
+          if (_remoteSyncError != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _accessRed.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _accessRed.withValues(alpha: 0.45)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.cloud_off_outlined,
+                    size: 16,
+                    color: _accessRed,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'O Firebase recusou a leitura remota ($_remoteSyncError). Publique o arquivo firestore.rules atualizado no Firebase Console para liberar a listagem de perfis para o ADM.',
+                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (_remoteUsuariosCount > 0 ||
+              _remoteFuncionariosCount > 0) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: _accessGreen.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _accessGreen.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.cloud_done_outlined,
+                    size: 15,
+                    color: _accessGreen,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Firebase sincronizado: $_remoteUsuariosCount em usuarios • $_remoteFuncionariosCount em funcionarios.',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
@@ -422,18 +508,37 @@ class _ProfileAccessPageState extends State<ProfileAccessPage> {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Somente o ADM vê todas as contas. Ao liberar uma conta como RH, defina o Nome do Hospital — ele passará a aparecer na lista de hospitais para os empregados escolherem.',
+                    'Escopo do ADM nesta aba: você pode apenas cadastrar hospitais e denominar a conta de RH responsável por cada hospital cadastrado.',
                     style: TextStyle(color: _accessMuted, fontSize: 11),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: _openRegisterHospitalDialog,
+            icon: const Icon(Icons.add_business_outlined, size: 18),
+            label: const Text('CADASTRAR HOSPITAL'),
+            style: FilledButton.styleFrom(
+              backgroundColor: _accessBlue,
+              foregroundColor: _accessBackground,
+              minimumSize: const Size.fromHeight(46),
+              textStyle: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.0,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
             runSpacing: 6,
-            children: ['Todos', 'Hospitais (RH)', 'Empregados'].map((filter) {
+            children: ['Todos', 'Com RH', 'Sem RH'].map((filter) {
               final selected = _filter == filter;
               return ChoiceChip(
                 label: Text(filter),
@@ -451,13 +556,15 @@ class _ProfileAccessPageState extends State<ProfileAccessPage> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: _accessBorder),
               ),
-              child: const Text(
-                'Nenhuma conta encontrada neste filtro.',
+              child: Text(
+                _hospitals.isEmpty
+                    ? 'Nenhum hospital cadastrado ainda. Toque em "Cadastrar hospital" acima para começar.'
+                    : 'Nenhum hospital encontrado neste filtro.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: _accessMuted, fontSize: 12),
+                style: const TextStyle(color: _accessMuted, fontSize: 12),
               ),
             ),
-          for (final profile in visible)
+          for (final hospital in visible)
             Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
@@ -465,99 +572,239 @@ class _ProfileAccessPageState extends State<ProfileAccessPage> {
                 color: _accessPanel,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: profile.isRh
+                  color: hospital.hasRh
                       ? _accessBlue.withValues(alpha: 0.4)
-                      : _accessBorder,
+                      : _accessAmber.withValues(alpha: 0.4),
                 ),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF15253A),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: (hospital.hasRh ? _accessBlue : _accessAmber)
+                                .withValues(alpha: 0.45),
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.local_hospital_outlined,
+                          color: hospital.hasRh ? _accessBlue : _accessAmber,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              hospital.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                _pill(
+                                  hospital.hasRh
+                                      ? 'RH DEFINIDO'
+                                      : 'AGUARDANDO RH',
+                                  hospital.hasRh ? _accessGreen : _accessAmber,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
-                      color: profile.isAdmin
-                          ? _accessAmber.withValues(alpha: 0.16)
-                          : const Color(0xFF15253A),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: _roleColor(profile).withValues(alpha: 0.45),
+                      color: _accessBackground,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _accessBorder),
+                    ),
+                    child: hospital.hasRh
+                        ? Row(
+                            children: [
+                              const Icon(
+                                Icons.badge_outlined,
+                                size: 15,
+                                color: _accessGreen,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  hospital.rhName != null &&
+                                          hospital.rhName!.trim().isNotEmpty
+                                      ? 'RH responsável: ${hospital.rhName} (${hospital.email})'
+                                      : 'RH responsável: ${hospital.email.isNotEmpty ? hospital.email : hospital.effectiveRhUid}',
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : const Row(
+                            children: [
+                              Icon(
+                                Icons.person_search_outlined,
+                                size: 15,
+                                color: _accessAmber,
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Nenhum RH denominado para este hospital.',
+                                  style: TextStyle(
+                                    color: _accessMuted,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _openDesignateRhDialog(hospital),
+                      icon: const Icon(Icons.assignment_ind_outlined, size: 16),
+                      label: Text(
+                        hospital.hasRh ? 'Alterar RH' : 'Denominar RH',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _accessBlue,
+                        side: BorderSide(
+                          color: _accessBlue.withValues(alpha: 0.5),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                     ),
-                    alignment: Alignment.center,
-                    child: Icon(
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 18),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'PERFIS CADASTRADOS NO FIREBASE',
+                style: TextStyle(
+                  color: _accessMuted,
+                  fontSize: 10,
+                  letterSpacing: 1.2,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                '${_profiles.length} perfil(is) • somente leitura',
+                style: const TextStyle(color: _accessMuted, fontSize: 10),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (_profiles.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _accessPanel,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _accessBorder),
+              ),
+              child: const Text(
+                'Nenhum perfil encontrado no Firebase ainda.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _accessMuted, fontSize: 11),
+              ),
+            )
+          else
+            for (final profile in _profiles)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: _accessPanel,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _accessBorder),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
                       profile.isAdmin
                           ? Icons.admin_panel_settings_outlined
                           : profile.isRh
                           ? Icons.local_hospital_outlined
                           : Icons.person_outline,
+                      size: 18,
                       color: _roleColor(profile),
-                      size: 20,
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          profile.name.isEmpty ? profile.email : profile.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (profile.email.isNotEmpty) ...[
-                          const SizedBox(height: 2),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            profile.email,
+                            profile.name.isNotEmpty
+                                ? profile.name
+                                : (profile.email.isNotEmpty
+                                      ? profile.email
+                                      : profile.uid),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              color: _accessMuted,
-                              fontSize: 11,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ],
-                        const SizedBox(height: 7),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            _pill(_roleLabel(profile), _roleColor(profile)),
-                            _pill(
-                              _statusLabel(profile),
-                              _statusColor(profile),
+                          if (profile.email.isNotEmpty)
+                            Text(
+                              profile.email,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: _accessMuted,
+                                fontSize: 10.5,
+                              ),
                             ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (profile.uid == widget.currentUid)
-                    const Tooltip(
-                      message: 'Sua conta ADM atual',
-                      child: Icon(
-                        Icons.verified_user_outlined,
-                        color: _accessAmber,
-                        size: 20,
-                      ),
-                    )
-                  else
-                    IconButton(
-                      tooltip: 'Gerenciar conta',
-                      onPressed: () => _editProfile(profile),
-                      icon: const Icon(
-                        Icons.edit_outlined,
-                        color: _accessBlue,
-                        size: 20,
+                        ],
                       ),
                     ),
-                ],
+                    const SizedBox(width: 8),
+                    _pill(_roleLabel(profile), _roleColor(profile)),
+                  ],
+                ),
               ),
-            ),
         ],
       ),
     );
@@ -612,4 +859,102 @@ class _ProfileAccessPageState extends State<ProfileAccessPage> {
           ),
         ),
       );
+}
+
+class _RegisterHospitalDialog extends StatefulWidget {
+  const _RegisterHospitalDialog({required this.existingNames});
+
+  final Set<String> existingNames;
+
+  @override
+  State<_RegisterHospitalDialog> createState() =>
+      _RegisterHospitalDialogState();
+}
+
+class _RegisterHospitalDialogState extends State<_RegisterHospitalDialog> {
+  final _nameController = TextEditingController();
+  String? _dialogError;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final typed = _nameController.text.trim();
+    if (typed.length < 2) {
+      setState(() {
+        _dialogError = 'Informe o Nome do Hospital (mínimo de 2 caracteres).';
+      });
+      return;
+    }
+    if (widget.existingNames.contains(typed.toLowerCase())) {
+      setState(() {
+        _dialogError = 'Já existe um hospital cadastrado com esse nome.';
+      });
+      return;
+    }
+    Navigator.pop(context, typed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: _accessPanel,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: _accessBorder),
+      ),
+      title: const Text(
+        'Cadastrar hospital',
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Informe o nome oficial do hospital. Depois do cadastro, você poderá denominar a conta de RH responsável por ele.',
+              style: TextStyle(color: _accessMuted, fontSize: 11),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _nameController,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              onFieldSubmitted: (_) => _submit(),
+              decoration: const InputDecoration(
+                labelText: 'Nome do Hospital *',
+                prefixIcon: Icon(Icons.local_hospital_outlined),
+                hintText: 'Ex.: Hospital São Lucas',
+              ),
+            ),
+            if (_dialogError != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _dialogError!,
+                style: const TextStyle(color: _accessRed, fontSize: 11),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: _accessBlue,
+            foregroundColor: _accessBackground,
+          ),
+          onPressed: _submit,
+          child: const Text('Cadastrar'),
+        ),
+      ],
+    );
+  }
 }

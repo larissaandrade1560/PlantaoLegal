@@ -9,8 +9,10 @@ import '../models/plantao.dart';
 import '../models/user_profile.dart';
 import '../models/work_contract.dart';
 import '../services/battery_service.dart';
+import '../services/contract_repository.dart';
 import '../services/employee_repository.dart';
 import '../services/schedule_validation_service.dart';
+import '../services/user_profile_repository.dart';
 
 const _pageBackground = Color(0xFF0C0F14);
 const _cardBackground = Color(0xFF151A20);
@@ -21,80 +23,70 @@ const _successColor = Color(0xFF29A35A);
 const _warningColor = Color(0xFFF08A3C);
 
 const hospitalRolesByArea = <String, List<String>>{
-  'Área assistencial': [
-    'Médico',
+  'Equipe médica': [
+    'Médico clínico geral',
+    'Médico especialista (cardiologista, neurologista, ortopedista, pediatra, ginecologista, etc.)',
     'Médico plantonista',
-    'Médico diarista',
-    'Médico especialista',
-    'Médico intensivista',
-    'Diretor técnico médico',
+    'Médico residente',
+    'Diretor clínico',
+    'Diretor técnico',
+  ],
+  'Equipe de enfermagem': [
     'Enfermeiro',
+    'Enfermeiro chefe / coordenador de enfermagem',
+    'Enfermeiro assistencial',
+    'Enfermeiro obstetra',
     'Técnico de enfermagem',
     'Auxiliar de enfermagem',
-    'Coordenador de enfermagem',
-    'Gerente de enfermagem',
+  ],
+  'Multiprofissionais da saúde': [
     'Fisioterapeuta',
     'Nutricionista',
     'Psicólogo',
     'Assistente social',
     'Fonoaudiólogo',
+    'Terapeuta ocupacional',
+    'Farmacêutico',
+    'Biomédico',
+    'Bioquímico',
+    'Dentista / cirurgião-dentista bucomaxilofacial',
+    'Educador físico',
   ],
   'Diagnóstico e apoio terapêutico': [
-    'Técnico de radiologia',
-    'Técnico de laboratório',
-    'Biomédico',
-    'Farmacêutico',
-    'Técnico de farmácia',
+    'Técnico em radiologia',
+    'Técnico em laboratório / análises clínicas',
+    'Técnico em hemoterapia',
+    'Técnico em nutrição e dietética',
+    'Técnico em farmácia',
+    'Técnico em gesso (ortopédico)',
+    'Instrumentador cirúrgico',
+    'Perfusionista',
   ],
-  'Apoio operacional e hotelaria hospitalar': [
-    'Auxiliar de higienização',
-    'Auxiliar de limpeza hospitalar',
-    'Profissional de rouparia',
-    'Profissional de lavanderia',
-    'Copeiro hospitalar',
-    'Cozinheiro hospitalar',
+  'Atendimento e urgência': [
+    'Socorrista / condutor de ambulância',
     'Maqueiro',
-    'Profissional de manutenção',
-    'Engenheiro clínico',
-    'Recepcionista hospitalar',
-    'Porteiro',
-    'Segurança',
-    'Segurança patrimonial',
-    'Motorista',
-    'Bombeiro',
-    'Técnico em Segurança do Trabalho',
-    'Coordenador de hotelaria hospitalar',
-    'Gerente de manutenção',
+    'Recepcionista',
+    'Atendente de pronto-socorro',
   ],
-  'Área administrativa e financeira': [
-    'Analista de faturamento hospitalar',
-    'Coordenador de faturamento',
-    'Assistente de autorização de convênios',
-    'Assistente de compras',
-    'Almoxarife',
-    'Profissional de recursos humanos',
-    'Analista de RH',
-    'Coordenador de recursos humanos',
-    'Gerente de recursos humanos',
-    'Técnico de informática',
-    'Analista de TI',
-    'Coordenador de tecnologia da informação',
-    'Gerente financeiro',
-    'Diretor financeiro',
-    'Profissional de controladoria',
-    'Gerente administrativo hospitalar',
-    'Diretor administrativo',
-  ],
-  'Gestão e direção hospitalar': [
-    'Diretor geral',
-    'Diretor clínico',
-    'Diretor técnico',
+  'Administrativo': [
+    'Diretor geral / superintendente',
     'Gerente administrativo',
-    'Gerente de projetos',
-    'Gerente de farmácia',
-    'Coordenador de farmácia',
-    'Coordenador de tecnologia da informação',
-    'Coordenador de hotelaria hospitalar',
+    'Analista de recursos humanos',
+    'Auxiliar administrativo',
+    'Faturista / auditor de contas médicas',
+    'Secretário(a) / telefonista',
+    'Analista de TI / técnico de informática',
+    'Contador / auxiliar financeiro',
+    'Arquivista (SAME – Serviço de Arquivo Médico e Estatística)',
+  ],
+  'Serviços gerais e apoio': [
+    'Auxiliar de limpeza / higienização',
+    'Auxiliar de lavanderia',
+    'Cozinheiro / copeiro',
+    'Auxiliar de manutenção',
+    'Eletricista / técnico de engenharia clínica',
+    'Porteiro / vigilante',
+    'Motorista',
   ],
 };
 
@@ -114,6 +106,8 @@ class EmployeeManagementPage extends StatefulWidget {
     this.firestore,
     this.auth,
     this.onEmployeesChanged,
+    this.onSaveContract,
+    this.profileRepository,
     this.records = const [],
     this.contracts = const [],
     this.onOpenEmployeeContracts,
@@ -126,6 +120,8 @@ class EmployeeManagementPage extends StatefulWidget {
   final FirebaseFirestore? firestore;
   final FirebaseAuth? auth;
   final ValueChanged<List<Employee>>? onEmployeesChanged;
+  final Future<void> Function(WorkContract contract)? onSaveContract;
+  final UserProfileRepository? profileRepository;
   final List<Plantao> records;
   final List<WorkContract> contracts;
   final ValueChanged<Employee>? onOpenEmployeeContracts;
@@ -140,6 +136,12 @@ class EmployeeManagementPage extends StatefulWidget {
 
 class _EmployeeManagementPageState extends State<EmployeeManagementPage> {
   late final EmployeeRepository _repository = EmployeeRepository(
+    firestore: widget.firestore,
+    auth: widget.auth,
+  );
+  late final UserProfileRepository _profileRepository =
+      widget.profileRepository ?? UserProfileRepository(widget.firestore);
+  late final ContractRepository _contractRepository = ContractRepository(
     firestore: widget.firestore,
     auth: widget.auth,
   );
@@ -234,6 +236,122 @@ class _EmployeeManagementPageState extends State<EmployeeManagementPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openAddEmployeeByEmail() async {
+    final result =
+        await showDialog<
+          ({UserProfile profile, String area, String role, double weeklyHours})
+        >(
+          context: context,
+          builder: (_) => _AddEmployeeByEmailDialog(
+            profileRepository: _profileRepository,
+            hospitalName: _isHospitalScoped ? _resolvedHospitalName : null,
+          ),
+        );
+    if (result == null || !mounted) return;
+
+    final found = result.profile;
+    final employeeId = found.effectiveEmployeeId;
+    final normalizedEmail = found.email.trim().toLowerCase();
+    final resolvedName = found.name.trim().isNotEmpty
+        ? found.name.trim()
+        : (normalizedEmail.contains('@')
+              ? normalizedEmail.split('@').first
+              : 'Funcionário');
+    final typedRole = result.role.trim();
+    final weeklyHours = result.weeklyHours;
+    final existing = _employees.cast<Employee?>().firstWhere(
+      (item) =>
+          item != null &&
+          (item.id == employeeId ||
+              (normalizedEmail.isNotEmpty &&
+                  item.email.trim().toLowerCase() == normalizedEmail)),
+      orElse: () => null,
+    );
+    final dailyHours =
+        existing?.jornada.dailyHours ??
+        (weeklyHours >= 12 ? 12.0 : weeklyHours);
+    final institution = _isHospitalScoped
+        ? _resolvedHospitalName
+        : (result.area.trim().isNotEmpty
+              ? result.area.trim()
+              : (existing != null && existing.department.trim().isNotEmpty
+                    ? existing.department
+                    : hospitalRolesByArea.keys.first));
+
+    final savedEmployee = Employee(
+      id: existing?.id ?? employeeId,
+      name: resolvedName,
+      email: normalizedEmail,
+      phone: existing?.phone ?? '',
+      role: typedRole,
+      department: institution,
+      hireDate: existing?.hireDate ?? DateTime.now(),
+      active: true,
+      salary: existing?.salary,
+      jornada: Jornada(
+        scale: existing?.jornada.scale ?? 'Personalizada',
+        dailyHours: dailyHours,
+        weeklyHours: weeklyHours,
+      ),
+      changedAt: existing != null ? DateTime.now() : null,
+    );
+
+    final existingContract = widget.contracts.cast<WorkContract?>().firstWhere(
+      (contract) =>
+          contract != null &&
+          contract.employeeId == savedEmployee.id &&
+          (_isHospitalScoped ? _contractMatchesHospital(contract) : true),
+      orElse: () => null,
+    );
+    final contractId =
+        existingContract?.id ??
+        (_isHospitalScoped && (widget.hospitalId?.trim().isNotEmpty ?? false)
+            ? 'hosp-${widget.hospitalId!.trim()}-${savedEmployee.id}'
+            : 'default-${savedEmployee.id}');
+    final contract = WorkContract(
+      id: contractId,
+      employeeId: savedEmployee.id,
+      institution: institution,
+      hospitalId: _isHospitalScoped
+          ? widget.hospitalId
+          : existingContract?.hospitalId,
+      role: typedRole,
+      dailyHours: dailyHours,
+      weeklyLimitHours: weeklyHours,
+      remuneration: existingContract?.remuneration,
+      active: true,
+    );
+
+    try {
+      await _repository.upsertLocal(savedEmployee);
+      if (widget.onSaveContract != null) {
+        await widget.onSaveContract!(contract);
+      } else {
+        await _contractRepository.upsert(contract);
+      }
+
+      final updated = [..._employees];
+      final index = updated.indexWhere((item) => item.id == savedEmployee.id);
+      if (index == -1) {
+        updated.insert(0, savedEmployee);
+      } else {
+        updated[index] = savedEmployee;
+      }
+      if (!mounted) return;
+      setState(() {
+        _employees = updated;
+        _loadError = null;
+      });
+      widget.onEmployeesChanged?.call(updated);
+      _showMessage(
+        '${savedEmployee.name} adicionado como $typedRole (${formatCompactHours(weeklyHours)}/sem).',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage('Não foi possível adicionar o funcionário: $error');
+    }
   }
 
   Future<void> _openForm({Employee? employee}) async {
@@ -555,6 +673,28 @@ class _EmployeeManagementPageState extends State<EmployeeManagementPage> {
             : 'Acompanhe a carga horária, múltiplos vínculos e risco de fadiga da equipe.',
         style: const TextStyle(color: _mutedText, fontSize: 12),
       ),
+      const SizedBox(height: 12),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          onPressed: _openAddEmployeeByEmail,
+          icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+          label: const Text('Adicionar Funcionários'),
+          style: FilledButton.styleFrom(
+            backgroundColor: _accentColor,
+            foregroundColor: _pageBackground,
+            minimumSize: const Size.fromHeight(44),
+            textStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.4,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+      ),
     ],
   );
 
@@ -678,7 +818,7 @@ class _EmployeeManagementPageState extends State<EmployeeManagementPage> {
               : '',
           isExpanded: true,
           decoration: InputDecoration(
-            labelText: 'Área de atuação',
+            labelText: 'Área Hospitalar',
             filled: true,
             fillColor: _cardBackground,
             border: OutlineInputBorder(
@@ -756,7 +896,9 @@ class _EmployeeManagementPageState extends State<EmployeeManagementPage> {
       records: widget.records,
     );
     final allActiveContracts = widget.contracts
-        .where((contract) => contract.employeeId == employee.id && contract.active)
+        .where(
+          (contract) => contract.employeeId == employee.id && contract.active,
+        )
         .toList();
     final hospitalContracts = _isHospitalScoped
         ? allActiveContracts.where(_contractMatchesHospital).toList()
@@ -914,10 +1056,7 @@ class _EmployeeManagementPageState extends State<EmployeeManagementPage> {
                       color: batteryRedColor,
                     )
                   else if (hasUnsafeRisk)
-                    const _Tag(
-                      label: 'Jornada insegura',
-                      color: _warningColor,
-                    ),
+                    const _Tag(label: 'Jornada insegura', color: _warningColor),
                   if (!_isHospitalScoped && allActiveContracts.length > 1)
                     _Tag(
                       label: '${allActiveContracts.length} trabalhos',
@@ -989,7 +1128,15 @@ class _EmployeeFormSheetState extends State<EmployeeFormSheet> {
     _name = TextEditingController(text: employee?.name ?? '');
     _email = TextEditingController(text: employee?.email ?? '');
     _phone = TextEditingController(text: employee?.phone ?? '');
-    _role = employee?.role ?? '';
+    final existingDepartment = employee?.department ?? '';
+    _department = hospitalRolesByArea.containsKey(existingDepartment)
+        ? existingDepartment
+        : hospitalRolesByArea.keys.first;
+    final areaRoles = hospitalRolesByArea[_department] ?? const <String>[];
+    final existingRole = employee?.role ?? '';
+    _role = employee != null && areaRoles.contains(existingRole)
+        ? existingRole
+        : (areaRoles.isEmpty ? '' : areaRoles.first);
     final jornada = employee?.jornada ?? const Jornada();
     _scale = jornada.scale;
     _dailyHours = TextEditingController(
@@ -1020,7 +1167,6 @@ class _EmployeeFormSheetState extends State<EmployeeFormSheet> {
     );
     _hireDate = employee?.hireDate ?? DateTime.now();
     _active = employee?.active ?? true;
-    _department = employee?.department ?? '';
   }
 
   @override
@@ -1045,9 +1191,8 @@ class _EmployeeFormSheetState extends State<EmployeeFormSheet> {
 
   static int _timeInMinutes(TimeOfDay time) => time.hour * 60 + time.minute;
 
-  static String _timeLabel(TimeOfDay time) => DateFormat('HH:mm').format(
-    DateTime(2000, 1, 1, time.hour, time.minute),
-  );
+  static String _timeLabel(TimeOfDay time) =>
+      DateFormat('HH:mm').format(DateTime(2000, 1, 1, time.hour, time.minute));
 
   String? _validateNumber(
     String? value, {
@@ -1136,11 +1281,7 @@ class _EmployeeFormSheetState extends State<EmployeeFormSheet> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final departments = _rolesByArea.keys.toList();
-    if (_department.isNotEmpty && !departments.contains(_department)) {
-      departments.add(_department);
-    }
     final roles = [...?_rolesByArea[_department]];
-    if (_role.isNotEmpty && !roles.contains(_role)) roles.add(_role);
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -1208,7 +1349,7 @@ class _EmployeeFormSheetState extends State<EmployeeFormSheet> {
                 isExpanded: true,
                 initialValue: _department.isEmpty ? null : _department,
                 decoration: _decoration(
-                  'Área de atuação *',
+                  'Área Hospitalar *',
                   Icons.business_outlined,
                 ),
                 items: departments
@@ -1296,7 +1437,10 @@ class _EmployeeFormSheetState extends State<EmployeeFormSheet> {
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     initialValue: _scale,
-                    decoration: _decoration('Tipo de escala', Icons.event_repeat),
+                    decoration: _decoration(
+                      'Tipo de escala',
+                      Icons.event_repeat,
+                    ),
                     items: const [
                       DropdownMenuItem(value: '5x2', child: Text('5x2')),
                       DropdownMenuItem(value: '6x1', child: Text('6x1')),
@@ -1346,11 +1490,8 @@ class _EmployeeFormSheetState extends State<EmployeeFormSheet> {
                     label: 'Intervalo padrão (min)',
                     icon: Icons.free_breakfast_outlined,
                     keyboardType: TextInputType.number,
-                    validator: (value) => _validateNumber(
-                      value,
-                      allowZero: true,
-                      integer: true,
-                    ),
+                    validator: (value) =>
+                        _validateNumber(value, allowZero: true, integer: true),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -1515,19 +1656,34 @@ class EmployeeProfileSheet extends StatelessWidget {
       ('E-mail', employee.email),
       ('Telefone', employee.phone.isEmpty ? 'Não informado' : employee.phone),
       ('Cargo', employee.role),
-      ('Área de atuação', employee.department),
+      ('Área Hospitalar', employee.department),
       ('Admissão', DateFormat('dd/MM/yyyy').format(employee.hireDate)),
       ('Escala', jornada.scale),
-      ('Jornada diária', '${_EmployeeFormSheetState._formatNumber(jornada.dailyHours)}h'),
-      ('Jornada semanal', '${_EmployeeFormSheetState._formatNumber(jornada.weeklyHours)}h'),
+      (
+        'Jornada diária',
+        '${_EmployeeFormSheetState._formatNumber(jornada.dailyHours)}h',
+      ),
+      (
+        'Jornada semanal',
+        '${_EmployeeFormSheetState._formatNumber(jornada.weeklyHours)}h',
+      ),
       ('Intervalo padrão', '${jornada.defaultBreakMinutes} min'),
-      ('Referência hora extra', '${_EmployeeFormSheetState._formatNumber(jornada.overtimePercent)}%'),
-      ('Referência noturna', '${_EmployeeFormSheetState._formatNumber(jornada.nightAdditionalPercent)}%'),
+      (
+        'Referência hora extra',
+        '${_EmployeeFormSheetState._formatNumber(jornada.overtimePercent)}%',
+      ),
+      (
+        'Referência noturna',
+        '${_EmployeeFormSheetState._formatNumber(jornada.nightAdditionalPercent)}%',
+      ),
       (
         'Período noturno',
         '${_EmployeeFormSheetState._timeLabel(nightStart)}–${_EmployeeFormSheetState._timeLabel(nightEnd)}',
       ),
-      ('Hora noturna', '${_EmployeeFormSheetState._formatNumber(jornada.nightHourMinutes)} min'),
+      (
+        'Hora noturna',
+        '${_EmployeeFormSheetState._formatNumber(jornada.nightHourMinutes)} min',
+      ),
     ];
 
     return SingleChildScrollView(
@@ -1817,3 +1973,399 @@ InputDecoration _decoration(String label, IconData icon) => InputDecoration(
     borderSide: const BorderSide(color: _borderColor),
   ),
 );
+
+const _quickWeeklyHoursOptions = <double>[24, 36, 40, 44, 60];
+
+class _AddEmployeeByEmailDialog extends StatefulWidget {
+  const _AddEmployeeByEmailDialog({
+    required this.profileRepository,
+    this.hospitalName,
+  });
+
+  final UserProfileRepository profileRepository;
+  final String? hospitalName;
+
+  @override
+  State<_AddEmployeeByEmailDialog> createState() =>
+      _AddEmployeeByEmailDialogState();
+}
+
+class _AddEmployeeByEmailDialogState extends State<_AddEmployeeByEmailDialog> {
+  final _emailController = TextEditingController();
+  final _weeklyHoursController = TextEditingController(text: '36');
+
+  late String _selectedArea = hospitalRolesByArea.keys.first;
+  late String _selectedRole = hospitalRolesByArea.values.first.first;
+
+  UserProfile? _foundProfile;
+  bool _searching = false;
+  String? _searchError;
+  String? _formError;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _weeklyHoursController.dispose();
+    super.dispose();
+  }
+
+  Future<UserProfile?> _lookupEmail() async {
+    final typedEmail = _emailController.text.trim();
+    if (typedEmail.isEmpty || !typedEmail.contains('@')) {
+      setState(() {
+        _foundProfile = null;
+        _searchError = 'Informe um e-mail válido cadastrado no Firebase.';
+      });
+      return null;
+    }
+
+    setState(() {
+      _searching = true;
+      _searchError = null;
+      _formError = null;
+    });
+
+    final result = await widget.profileRepository.findByEmailInFirebase(
+      typedEmail,
+    );
+    if (!mounted) return null;
+
+    final profile = result.profile;
+    if (profile == null) {
+      setState(() {
+        _searching = false;
+        _foundProfile = null;
+        _searchError =
+            result.error ??
+            'Nenhum perfil encontrado no Firebase com esse e-mail.';
+      });
+      return null;
+    }
+
+    if (profile.isAdmin || profile.isRh) {
+      setState(() {
+        _searching = false;
+        _foundProfile = null;
+        _searchError =
+            'Esta conta pertence a um ${profile.isAdmin ? 'ADM' : 'RH'} e não pode ser adicionada como funcionário.';
+      });
+      return null;
+    }
+
+    if (profile.isDisabled) {
+      setState(() {
+        _searching = false;
+        _foundProfile = null;
+        _searchError = 'Esta conta está desativada no aplicativo.';
+      });
+      return null;
+    }
+
+    setState(() {
+      _searching = false;
+      _foundProfile = profile;
+      _searchError = null;
+    });
+    return profile;
+  }
+
+  Future<void> _submit() async {
+    final typedEmail = _emailController.text.trim().toLowerCase();
+    var profile = _foundProfile;
+    if (profile == null || profile.email.trim().toLowerCase() != typedEmail) {
+      profile = await _lookupEmail();
+      if (profile == null || !mounted) return;
+    }
+
+    final role = _selectedRole.trim();
+    if (role.isEmpty) {
+      setState(() {
+        _formError = 'Selecione o cargo do funcionário.';
+      });
+      return;
+    }
+
+    final parsedHours = double.tryParse(
+      _weeklyHoursController.text.trim().replaceAll(',', '.'),
+    );
+    if (parsedHours == null || parsedHours <= 0 || parsedHours > 168) {
+      setState(() {
+        _formError = 'Informe horas semanais válidas (entre 1 e 168).';
+      });
+      return;
+    }
+
+    Navigator.pop(context, (
+      profile: profile,
+      area: _selectedArea,
+      role: role,
+      weeklyHours: parsedHours,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final found = _foundProfile;
+    final hospitalLabel = widget.hospitalName?.trim();
+    final areaRoles = hospitalRolesByArea[_selectedArea] ?? const <String>[];
+    return AlertDialog(
+      backgroundColor: _cardBackground,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: _borderColor),
+      ),
+      title: const Text(
+        'Adicionar Funcionários',
+        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+      ),
+      content: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                hospitalLabel != null && hospitalLabel.isNotEmpty
+                    ? 'Puxe o perfil pelo e-mail cadastrado no Firebase para vincular à equipe de $hospitalLabel.'
+                    : 'Puxe o perfil pelo e-mail cadastrado no Firebase e defina a Área Hospitalar, o cargo e as horas semanais.',
+                style: const TextStyle(color: _mutedText, fontSize: 11.5),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (_) {
+                        if (_foundProfile != null || _searchError != null) {
+                          setState(() {
+                            _foundProfile = null;
+                            _searchError = null;
+                          });
+                        }
+                      },
+                      onFieldSubmitted: (_) => _lookupEmail(),
+                      decoration: _decoration(
+                        'E-mail no Firebase *',
+                        Icons.email_outlined,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 54,
+                    child: FilledButton(
+                      onPressed: _searching ? null : _lookupEmail,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _accentColor,
+                        foregroundColor: _pageBackground,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: _searching
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: _pageBackground,
+                              ),
+                            )
+                          : const Text(
+                              'Buscar',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_searchError != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _searchError!,
+                  style: const TextStyle(
+                    color: Color(0xFFE5484D),
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+              if (found != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _successColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: _successColor.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.verified_outlined,
+                        color: _successColor,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              found.name.trim().isNotEmpty
+                                  ? found.name.trim()
+                                  : found.email,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '${found.email} • Perfil encontrado no Firebase',
+                              style: const TextStyle(
+                                color: _mutedText,
+                                fontSize: 10.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _selectedArea,
+                decoration: _decoration(
+                  'Área Hospitalar *',
+                  Icons.local_hospital_outlined,
+                ),
+                items: hospitalRolesByArea.keys
+                    .map(
+                      (area) => DropdownMenuItem<String>(
+                        value: area,
+                        child: Text(
+                          area,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value == null) return;
+                  final rolesForArea =
+                      hospitalRolesByArea[value] ?? const <String>[];
+                  setState(() {
+                    _selectedArea = value;
+                    _selectedRole = rolesForArea.isEmpty
+                        ? ''
+                        : rolesForArea.first;
+                    _formError = null;
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                key: ValueKey(_selectedArea),
+                isExpanded: true,
+                initialValue: areaRoles.contains(_selectedRole)
+                    ? _selectedRole
+                    : (areaRoles.isEmpty ? null : areaRoles.first),
+                decoration: _decoration('Cargo *', Icons.badge_outlined),
+                items: areaRoles
+                    .map(
+                      (role) => DropdownMenuItem<String>(
+                        value: role,
+                        child: Text(
+                          role,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() {
+                    _selectedRole = value;
+                    _formError = null;
+                  });
+                },
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _weeklyHoursController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                onChanged: (_) {
+                  if (_formError != null) setState(() => _formError = null);
+                },
+                decoration: _decoration(
+                  'Horas semanais *',
+                  Icons.schedule_outlined,
+                ).copyWith(suffixText: 'h/sem'),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: _quickWeeklyHoursOptions.map((hours) {
+                  final label = '${hours.toInt()}h';
+                  final selected =
+                      double.tryParse(
+                        _weeklyHoursController.text.trim().replaceAll(',', '.'),
+                      ) ==
+                      hours;
+                  return ChoiceChip(
+                    label: Text(label, style: const TextStyle(fontSize: 11)),
+                    selected: selected,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() {
+                      _weeklyHoursController.text = '${hours.toInt()}';
+                      _formError = null;
+                    }),
+                  );
+                }).toList(),
+              ),
+              if (_formError != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _formError!,
+                  style: const TextStyle(
+                    color: Color(0xFFE5484D),
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: _searching ? null : _submit,
+          style: FilledButton.styleFrom(
+            backgroundColor: _accentColor,
+            foregroundColor: _pageBackground,
+          ),
+          child: const Text('Adicionar'),
+        ),
+      ],
+    );
+  }
+}

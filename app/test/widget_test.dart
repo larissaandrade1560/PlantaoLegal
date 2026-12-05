@@ -197,26 +197,44 @@ void main() {
     expect(overloaded.exceededHours, 6);
   });
 
-  testWidgets('lets the user select a shift activity in the 3x2 grid', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: AddPlantaoPage(onSave: (_) async {})),
-      ),
-    );
+  testWidgets(
+    'derives shift activity automatically from the selected employee role without activity grid',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1100);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final employee = Employee(
+        id: 'nurse-auto',
+        name: 'Clara Souza',
+        email: 'clara@example.com',
+        role: 'Enfermeiro',
+        department: 'Equipe de enfermagem',
+        hireDate: DateTime(2026, 1, 1),
+        active: true,
+        jornada: const Jornada(defaultBreakMinutes: 0),
+      );
+      Plantao? saved;
 
-    final nurseButton = find.text('Enfermeiro');
-    expect(nurseButton, findsOneWidget);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AddPlantaoPage(
+              employees: [employee],
+              onSave: (shift) async => saved = shift,
+            ),
+          ),
+        ),
+      );
 
-    await tester.tap(nurseButton);
-    await tester.pump();
+      expect(find.text('TIPO DE ATIVIDADE'), findsNothing);
+      await tester.ensureVisible(find.text('SALVAR PLANTÃO'));
+      await tester.tap(find.text('SALVAR PLANTÃO'));
+      await tester.pumpAndSettle();
 
-    final semantics = tester.getSemantics(
-      find.ancestor(of: nurseButton, matching: find.byType(Semantics)).first,
-    );
-    expect(semantics.flagsCollection.isSelected, isNotNull);
-  });
+      expect(saved?.activity, 'Enfermeiro');
+    },
+  );
 
   testWidgets('saves a shift linked to the selected employee', (tester) async {
     tester.view.physicalSize = const Size(1200, 1100);
@@ -295,7 +313,7 @@ void main() {
     expect(find.text('52%'), findsOneWidget);
     expect(find.text('MODERADO'), findsOneWidget);
     expect(find.text('de 60h (limite NR-17 / OMS)'), findsOneWidget);
-    expect(find.text('Restam 24h esta semana'), findsOneWidget);
+    expect(find.text('Restam 24:00 esta semana'), findsOneWidget);
   });
 
   testWidgets(
@@ -434,10 +452,13 @@ void main() {
     await tester.tap(find.text('Diagnóstico e apoio terapêutico').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Técnico de radiologia'), findsOneWidget);
+    expect(find.text('Técnico em radiologia'), findsOneWidget);
     await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
     await tester.pumpAndSettle();
-    expect(find.text('Técnico de laboratório'), findsOneWidget);
+    expect(
+      find.text('Técnico em laboratório / análises clínicas'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('editing an employee preserves hidden salary data', (
@@ -707,7 +728,7 @@ void main() {
 
     expect(find.byType(EmployeeBatteryBadge), findsOneWidget);
     expect(find.text('52%'), findsOneWidget);
-    expect(find.text('36h'), findsOneWidget);
+    expect(find.text('36:00'), findsOneWidget);
     expect(find.text('MODERADO'), findsOneWidget);
   });
 
@@ -781,7 +802,7 @@ void main() {
 
     expect(find.text('Hospital São Lucas'), findsOneWidget);
     expect(find.text('UPA Central'), findsOneWidget);
-    expect(find.text('24h / 60h'), findsOneWidget);
+    expect(find.text('24:00 / 60h'), findsOneWidget);
     expect(find.text('ADICIONAR TRABALHO'), findsOneWidget);
   });
 
@@ -1582,11 +1603,11 @@ void main() {
       expect(find.text('Maria Externa'), findsNothing);
       expect(find.textContaining('Hospital Santa Clara'), findsNothing);
 
-      // Bateria consolidada real: 9h + 12h = 21h (72%) + indicação discreta de horas externas privadas.
-      expect(find.text('21h'), findsOneWidget);
+      // Bateria consolidada real: 9h + 12h = 21:00 (72%) + indicação discreta de horas externas privadas.
+      expect(find.text('21:00'), findsOneWidget);
       expect(find.text('72%'), findsOneWidget);
       expect(
-        find.textContaining('9h neste hospital • +12h externas (privado)'),
+        find.textContaining('9:00 neste hospital • +12:00 externas (privado)'),
         findsOneWidget,
       );
     },
@@ -1917,6 +1938,14 @@ void main() {
         dailyHours: 12,
         weeklyLimitHours: 36,
       );
+      const secondContract = WorkContract(
+        id: 'c2',
+        employeeId: 'emp-1',
+        institution: 'Hospital Primavera',
+        role: 'Enfermeiro',
+        dailyHours: 12,
+        weeklyLimitHours: 36,
+      );
       final today = DateTime.now();
       final existing = Plantao(
         id: 'shift-edit-1',
@@ -1940,7 +1969,7 @@ void main() {
               isRh: false,
               lockedEmployeeId: 'emp-1',
               employees: [employee],
-              contracts: const [contract],
+              contracts: const [contract, secondContract],
               existingRecords: [existing],
               onSave: (shift) async => updated = shift,
             ),
@@ -1955,13 +1984,16 @@ void main() {
       expect(find.text('14:00'), findsOneWidget);
       expect(find.text('ATUALIZAR PLANTÃO'), findsOneWidget);
 
-      await tester.tap(find.text('Enfermeiro'));
-      await tester.pump();
+      await tester.tap(find.text('Hospital São Lucas • Médico'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hospital Primavera • Enfermeiro').last);
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('ATUALIZAR PLANTÃO'));
       await tester.tap(find.text('ATUALIZAR PLANTÃO'));
       await tester.pumpAndSettle();
 
       expect(updated?.id, 'shift-edit-1');
+      expect(updated?.contractId, 'c2');
       expect(updated?.activity, 'Enfermeiro');
     },
   );
@@ -2006,6 +2038,25 @@ void main() {
       contractName: 'Hospital Central',
     );
 
+    const contracts = [
+      WorkContract(
+        id: 'c1',
+        employeeId: 'emp-1',
+        institution: 'Hospital Central',
+        role: 'Médico',
+        dailyHours: 12,
+        weeklyLimitHours: 36,
+      ),
+      WorkContract(
+        id: 'c2',
+        employeeId: 'emp-1',
+        institution: 'Hospital Primavera',
+        role: 'Enfermeiro',
+        dailyHours: 12,
+        weeklyLimitHours: 36,
+      ),
+    ];
+
     await tester.pumpWidget(
       MaterialApp(
         home: MainPage(
@@ -2013,6 +2064,7 @@ void main() {
           firestore: null,
           initialProfile: profile,
           initialEmployees: [employee],
+          initialContracts: contracts,
           initialRecords: [shift],
         ),
       ),
@@ -2027,13 +2079,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Editar plantão'), findsOneWidget);
-    await tester.tap(find.text('Segurança'));
-    await tester.pump();
+    await tester.tap(find.text('Hospital Central • Médico'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hospital Primavera • Enfermeiro').last);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('ATUALIZAR PLANTÃO'));
     await tester.tap(find.text('ATUALIZAR PLANTÃO'));
     await tester.pumpAndSettle();
 
-    expect(find.text('SEGURANÇA'), findsOneWidget);
+    expect(find.text('ENFERMEIRO'), findsOneWidget);
   });
 
   test(
@@ -2172,7 +2226,7 @@ void main() {
   );
 
   testWidgets(
-    'AddPlantaoPage syncs activity role when switching contract and highlights custom role',
+    'AddPlantaoPage syncs activity role automatically when switching contract',
     (tester) async {
       tester.view.physicalSize = const Size(1200, 1600);
       tester.view.devicePixelRatio = 1;
@@ -2228,8 +2282,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Hospital Primavera • Atendente').last);
       await tester.pumpAndSettle();
-
-      expect(find.text('Cargo selecionado: Atendente'), findsOneWidget);
 
       await tester.ensureVisible(find.text('SALVAR PLANTÃO'));
       await tester.tap(find.text('SALVAR PLANTÃO'));
@@ -2638,7 +2690,7 @@ void main() {
       await tester.tap(find.text('+2 dias'));
       await tester.pumpAndSettle();
 
-      expect(find.text('54h'), findsOneWidget);
+      expect(find.text('54:00'), findsOneWidget);
       await tester.ensureVisible(find.text('SALVAR PLANTÃO'));
       await tester.tap(find.text('SALVAR PLANTÃO'));
       await tester.pumpAndSettle();

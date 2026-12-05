@@ -10,12 +10,17 @@ Profissionais de saúde e áreas operacionais costumam trabalhar em escalas alte
 
 ## Público-alvo
 
-- médicos;
-- enfermeiros;
-- técnicos de enfermagem;
-- seguranças;
-- motoristas de aplicativo;
-- bombeiros.
+Na versão atual (`v0.12.0`), o aplicativo foi direcionado exclusivamente para profissionais da **Área Hospitalar**, organizados em 7 frentes de atuação:
+
+- **Equipe médica** (clínicos, especialistas, plantonistas, residentes e direção técnica/clínica);
+- **Equipe de enfermagem** (enfermeiros, técnicos e auxiliares de enfermagem);
+- **Multiprofissionais da saúde** (fisioterapeutas, nutricionistas, psicólogos, farmacêuticos, biomédicos e áreas correlatas);
+- **Diagnóstico e apoio terapêutico** (técnicos de radiologia, laboratório, hemoterapia, farmácia, gesso, instrumentadores e perfusionistas);
+- **Atendimento e urgência** (socorristas, maqueiros, recepcionistas e atendentes de pronto-socorro);
+- **Administrativo hospitalar** (gestão, RH, faturamento, TI, financeiro e arquivistas SAME);
+- **Serviços gerais e apoio hospitalar** (higienização, lavanderia, cozinha/copa, manutenção, engenharia clínica, portaria/vigilância e motoristas).
+
+> *Nota de escopo:* outros públicos externos previstos no estudo inicial (como bombeiros e motoristas de aplicativo) foram mantidos para futuras atualizações do projeto.
 
 ## Objetivo do projeto
 
@@ -28,20 +33,27 @@ O aplicativo deve permitir:
 - gerar relatórios locais em PDF;
 - manter funcionamento offline com privacidade.
 
-## Aplicativo Flutter (v0.9.0)
+## Aplicativo Flutter (v0.12.0)
 
 O código do aplicativo está em [`app/`](./app/). Stack: **Dart + Flutter + Firebase (Authentication + Cloud Firestore)** com persistência **Offline-First** e sincronização via Wi-Fi.
 
 ```powershell
 cd app
 flutter pub get
-flutter test           # 56 testes automatizados
+flutter test           # 70 testes automatizados
 flutter run -d chrome  # prévia no navegador
 ```
 
 Para executar no Android (7.0+ / `minSdk 24`), inicie um emulador ou conecte um dispositivo com depuração USB e rode `flutter run` dentro de `app/`.
 
-### Principais entregas da versão atual (`v0.11.0`)
+### Principais entregas da versão atual (`v0.12.0` — Gabriel Ramalho)
+
+- **Escopo restrito do ADM em _Hospitais e Acessos_:** o administrador pode apenas **cadastrar hospitais** no catálogo e **denominar o RH responsável por aquele devido hospital**, sem editar, desativar ou remover contas de empregados nem promover novos ADMs ([`profile_access_page.dart`](./app/lib/screens/profile_access_page.dart)).
+- **Sincronização completa de perfis do Firebase:** carregamento direto do Cloud Firestore (`usuarios` e `hospitais/principal/funcionarios`) com visualização somente leitura na aba de acessos e integração automática na **Equipe Geral** ([`user_profile_repository.dart`](./app/lib/services/user_profile_repository.dart)).
+- **Adição de funcionários por e-mail do Firebase:** novo botão **Adicionar Funcionários** na tela de **Equipes**, puxando o perfil cadastrado pelo e-mail no Firebase e permitindo definir **Área Hospitalar**, **Cargo** e **Horas semanais** com criação automática do vínculo (`WorkContract`) ([`employee_management_page.dart`](./app/lib/screens/employee_management_page.dart)).
+- **Catálogo oficial de _Área Hospitalar_:** remoção dos cargos antigos (incluindo *Bombeiro*) e adoção das 7 áreas hospitalares (*Equipe médica*, *Equipe de enfermagem*, *Multiprofissionais da saúde*, *Diagnóstico e apoio terapêutico*, *Atendimento e urgência*, *Administrativo* e *Serviços gerais e apoio*) com todos os seus cargos.
+
+### Demais funcionalidades consolidadas (`v0.7.0` a `v0.11.0`)
 
 - **Previsão de exaustão (2 semanas):** pela escala futura cadastrada e pela média das últimas 4 semanas, estima a probabilidade de passar de 60h em cada uma das próximas duas semanas ([`forecast_exhaustion.dart`](./app/lib/domain/usecases/forecast_exhaustion.dart)).
 - **Relatórios locais cifrados:** cópia de cada PDF/CSV guardada com AES-256-GCM, chave no Android Keystore ([`aes_report_vault.dart`](./app/lib/data/aes_report_vault.dart)).
@@ -60,6 +72,8 @@ Para executar no Android (7.0+ / `minSdk 24`), inicie um emulador ou conecte um 
 ## Artefatos e planejamento
 
 - [Modelagem, casos de uso, classes e mapeamento Firestore](./docs/modelagem-do-app.md)
+- [Diagrama de classes (Mermaid)](./docs/diagrama-classes.mmd)
+- [Fluxograma completo do aplicativo (Mermaid)](./docs/fluxograma.mmd)
 - [Escopo, EAP e planejamento de sprints](./docs/escopo-e-planejamento.md)
 - [Registro de uso de IA e bibliotecas](./docs/uso-de-ia.md)
 - [Declaração de uso de IA generativa (Portaria CNPq nº 2.664/2026)](./docs/declaracao-uso-ia.md)
@@ -142,7 +156,11 @@ Tela Inicial
   - Evidência: commits `8a03995`, `1bf96cd`, `437a822`, `75c2568`, `6f04269`, `278328c`, `13d4011`, `ac9e562` e `608e087` (29–30/11/2026) na conta `larissaandrade1560`.
   - Nota: esse código foi substituído pela reescrita do commit `47f9d65` (01/12/2026) e permanece no histórico do Git.
   - Versões `v0.10.0` e `v0.11.0` (02/12/2026) sobre o código atual: Bateria Humana multifator, interface em português nos seletores de data/hora, previsão de exaustão para 2 semanas, relatórios locais cifrados (AES-256-GCM), Riverpod e camadas domain/data/presentation nos módulos novos, 11 testes novos (total 67), teste do app rodando e slides com as telas reais.
-- Gabriel Ramalho — Diagrama de classes e apoio na modelagem.
+- **Gabriel Ramalho** — Diagrama de classes (`docs/diagrama-classes.mmd`), fluxograma completo do aplicativo (`docs/fluxograma.mmd`), apoio na modelagem e evolução da versão **`v0.12.0` (04/12/2026)**:
+  - restrição da aba **Hospitais e Acessos** do ADM para permitir apenas cadastrar hospitais e denominar (ou alterar) o RH responsável por cada hospital, com atualização de `firestore.rules`;
+  - sincronização completa dos perfis cadastrados no Firebase (`usuarios` e `hospitais/principal/funcionarios`) com listagem somente leitura e integração à **Equipe Geral**;
+  - implementação do botão **Adicionar Funcionários** na tela de **Equipes** com busca pelo e-mail no Firebase, definição de **Área Hospitalar**, **Cargo** e **Horas semanais** e vínculo automático de contrato;
+  - reestruturação completa dos cargos para o catálogo **Área Hospitalar** (7 áreas e cargos hospitalares, removendo cargos fora do escopo como *Bombeiro*) e 3 novos testes automatizados (total **70/70**).
 - Hunald Barreto — Revisão e apoio na validação do projeto.
 
 ## Estrutura do repositório

@@ -1,4 +1,38 @@
 # Changelog
+
+## [0.12.0] - 2026-12-04 - Gestão hospitalar do ADM, perfis do Firebase, adição de funcionários por e-mail e Área Hospitalar (Gabriel Ramalho)
+
+> **Responsável pela entrega:** Gabriel Ramalho
+
+### Adicionado
+
+- **Cadastro de hospitais e denominação exclusiva de RH no ADM** ([profile_access_page.dart](app/lib/screens/profile_access_page.dart), [hospital_directory_repository.dart](app/lib/services/hospital_directory_repository.dart), [user_profile_repository.dart](app/lib/services/user_profile_repository.dart)):
+  - Fluxo dedicado **Cadastrar hospital** com validação de nome duplicado e persistência local/nuvem (`hospitais_catalogo`), permitindo que hospitais cadastrados fiquem disponíveis mesmo antes da definição de RH (`AGUARDANDO RH` / `RH DEFINIDO`).
+  - Fluxo dedicado **Denominar RH** / **Alterar RH** por hospital: associa uma conta cadastrada não-ADM àquele hospital específico e reverte automaticamente o RH anterior para conta pessoal em caso de substituição.
+- **Sincronização direta de todos os perfis do Firebase** (`UserProfileRepository.syncFromFirebase` e `findByEmailInFirebase`):
+  - Consulta direta ao servidor do Cloud Firestore (`Source.server` com fallback para cache) unindo as coleções `usuarios` e `hospitais/principal/funcionarios`, com parsing tolerante e diagnóstico visível em caso de restrição nas regras.
+  - Botão **Firebase** e lista somente leitura **Perfis cadastrados no Firebase** na aba **Hospitais e Acessos**, além de sincronização automática dos perfis pessoais na aba **Equipe Geral** ([main.dart](app/lib/main.dart)).
+- **Botão _Adicionar Funcionários_ na tela de Equipes** ([employee_management_page.dart](app/lib/screens/employee_management_page.dart)):
+  - Permite buscar o perfil do funcionário pelo **e-mail cadastrado no Firebase**, bloquear contas ADM/RH/desativadas e definir **Área Hospitalar**, **Cargo** e **Horas semanais**.
+  - Salva o funcionário pelo UID real do Firebase e cria/atualiza automaticamente o vínculo (`WorkContract`) com o hospital, cargo e limite semanal definidos.
+- **3 novos testes automatizados** em [adm_hospital_access_test.dart](app/test/adm_hospital_access_test.dart) cobrindo cadastro de hospital, denominação/troca de RH, restrição de permissões do ADM e adição de funcionários por e-mail (total **70/70**).
+
+### Alterado
+
+- **Restrição do escopo do ADM na aba _Hospitais e Acessos_**: o ADM agora pode apenas cadastrar hospitais e denominar o RH de cada hospital; removidos controles para criar novos ADMs, editar/desativar contas de empregados ou remover contas. Regras de segurança atualizadas em [firestore.rules](app/firestore.rules).
+- **Novo catálogo _Área Hospitalar_**: removidos os cargos antigos (incluindo *Bombeiro*) e substituídos por 7 áreas hospitalares e seus respectivos cargos:
+  - *Equipe médica* (Médico clínico geral, Médico especialista, Médico plantonista, Médico residente, Diretor clínico, Diretor técnico);
+  - *Equipe de enfermagem* (Enfermeiro, Enfermeiro chefe / coordenador de enfermagem, Enfermeiro assistencial, Enfermeiro obstetra, Técnico de enfermagem, Auxiliar de enfermagem);
+  - *Multiprofissionais da saúde* (Fisioterapeuta, Nutricionista, Psicólogo, Assistente social, Fonoaudiólogo, Terapeuta ocupacional, Farmacêutico, Biomédico, Bioquímico, Dentista / cirurgião-dentista bucomaxilofacial, Educador físico);
+  - *Diagnóstico e apoio terapêutico* (Técnico em radiologia, Técnico em laboratório / análises clínicas, Técnico em hemoterapia, Técnico em nutrição e dietética, Técnico em farmácia, Técnico em gesso (ortopédico), Instrumentador cirúrgico, Perfusionista);
+  - *Atendimento e urgência* (Socorrista / condutor de ambulância, Maqueiro, Recepcionista, Atendente de pronto-socorro);
+  - *Administrativo* (Diretor geral / superintendente, Gerente administrativo, Analista de recursos humanos, Auxiliar administrativo, Faturista / auditor de contas médicas, Secretário(a) / telefonista, Analista de TI / técnico de informática, Contador / auxiliar financeiro, Arquivista (SAME – Serviço de Arquivo Médico e Estatística));
+  - *Serviços gerais e apoio* (Auxiliar de limpeza / higienização, Auxiliar de lavanderia, Cozinheiro / copeiro, Auxiliar de manutenção, Eletricista / técnico de engenharia clínica, Porteiro / vigilante, Motorista).
+
+### Verificação
+
+- Executado em 04/12/2026 com Flutter 3.50.1: `flutter analyze --no-fatal-infos` sem erros nem avisos e `flutter test` com **70/70** testes aprovados.
+
 ## [0.11.0] - Previsão de exaustão, relatórios cifrados, Riverpod e camadas de domínio/dados
 
 ### Adicionado

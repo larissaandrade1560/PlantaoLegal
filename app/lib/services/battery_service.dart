@@ -50,11 +50,14 @@ DateTime weekStartForDate(DateTime date) {
 }
 
 String formatCompactHours(double hours) {
-  final rounded = (hours * 10).round() / 10;
-  if (rounded == rounded.roundToDouble()) {
-    return '${rounded.toInt()}h';
-  }
-  return '${rounded.toStringAsFixed(1)}h';
+  final totalMinutes = (hours * 60).round();
+  if (totalMinutes == 0) return '0:00';
+  final isNegative = totalMinutes < 0;
+  final absoluteMinutes = totalMinutes.abs();
+  final h = absoluteMinutes ~/ 60;
+  final m = absoluteMinutes % 60;
+  final sign = isNegative ? '-' : '';
+  return '$sign$h:${m.toString().padLeft(2, '0')}';
 }
 
 /// Cálculo consolidado da Bateria Humana (referência NR-17 / OMS: 60h semanais).
